@@ -49,6 +49,13 @@
             // Reading the STATUS register
             env.model.reg_block.STATUS.read(status, data);
 
+            // Clear the drop count
+            env.model.reg_block.CTRL.CLR.set(1);
+            env.model.reg_block.CTRL.update(status);
+
+            // Reading the STATUS register
+            env.model.reg_block.STATUS.read(status, data);
+
             // Writing in the CTRL register
             begin
 
