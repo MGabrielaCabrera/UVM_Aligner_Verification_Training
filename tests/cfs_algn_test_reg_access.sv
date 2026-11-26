@@ -30,6 +30,25 @@
             `uvm_info("DEBUG", "Start of test", UVM_LOW);
             #100ns;
 
+            // We want to create illigal situations, to be able to trigger the 
+            // callback.
+            repeat(2) begin
+                cfs_md_sequence_simple_master seq_simple = cfs_md_sequence_simple_master::type_id::create("seq_simple");
+                seq_simple.set_sequencer(env.md_rx_agent.sequencer);
+
+                void'(seq_simple.randomize() with { 
+                item.data.size() == 3; // Illigal
+                item.offset      == 0;
+                });
+                seq_simple.start(env.md_rx_agent.sequencer);
+            end
+
+            // DONT do this in real projects, this is normally done by the model
+            void'(env.model.reg_block.STATUS.CNT_DROP.predict(2));
+
+            // Reading the STATUS register
+            env.model.reg_block.STATUS.read(status, data);
+
             // Writing in the CTRL register
             begin
 
