@@ -13,11 +13,21 @@
         virtual function void post_predict(
             input uvm_reg_field fld,
             input uvm_reg_data_t previous,
-            input uvm_reg_data_t value,
+            inout uvm_reg_data_t value,
             input uvm_predict_e kind,
             input uvm_path_e path,
             input uvm_reg_map map
         );
+
+        if (kind == UVM_PREDICT_WRITE) begin
+            if (value == 1) begin
+                void'(cnt_drop.predict(0));
+            
+                value = 0;
+            
+                `uvm_info("DEBUG", $sformatf("Clearing %0s", cnt_drop.get_full_name()), UVM_NONE)
+            end
+        end
 
         endfunction
     endclass
