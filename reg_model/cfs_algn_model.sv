@@ -21,11 +21,24 @@
         // Analysis implementation port for receiving information from the TX side
         uvm_analysis_imp_in_tx#(cfs_md_item_mon, cfs_algn_model) port_in_tx;
 
+        // Port for sneding the expected response on the RX interface
+        uvm_analysis_port#(cfs_md_response) port_out_rx;
+
+        // Port for sneding the expected response on the TX interface
+        uvm_analysis_port#(cfs_md_item_mon) port_out_tx;
+
+        // Port for sneding the expected interrupt request
+        uvm_analysis_port#(bit) port_out_irq;
+
         function new(string name = "", uvm_component parent = null);
             super.new(.name(name), .parent(parent));
 
             port_in_rx = new("port_in_rx", this);
             port_in_tx = new("port_in_tx", this);
+            port_out_rx = new("port_out_rx", this);
+            port_out_tx = new("port_out_tx", this);
+            port_out_irq = new("port_out_irq", this);
+
         endfunction
 
         function  void build_phase(uvm_phase phase);
