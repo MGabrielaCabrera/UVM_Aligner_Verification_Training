@@ -15,6 +15,8 @@ class cfs_algn_test_random extends cfs_algn_test_base;
         
         // The run phase is where the main stimulus generation and checking happens.
         virtual task run_phase(uvm_phase phase);
+            uvm_status_e status;
+            
             // Objection mechanim to control when the test ends. An objection
             // is like a counter. When you raise an objection, you are 
             // incrementing the counter, and when you drop an objection
@@ -35,6 +37,27 @@ class cfs_algn_test_random extends cfs_algn_test_base;
                 end
             join_none
 
+            // To be able to test the Illigal RX accesses (model)
+            env.model.reg_block.CTRL.OFFSET.set(1);
+            env.model.reg_block.CTRL.SIZE.set(1);
+            env.model.reg_block.CTRL.update(status);
+
+            // To illigal accesses
+            repeat(2) begin
+                cfs_md_sequence_simple_master seq_simple = cfs_md_sequence_simple_master::type_id::create("seq_simple");
+                seq_simple.set_sequencer(env.md_rx_agent.sequencer); // This is needed because in the randomisation we are using 
+                                                                     // get_data_width() from the sequencer, so we need to set the
+                                                                     // sequencer before the randomization.
+
+                void'(seq_simple.randomize() with {
+                    item.data.size() == 3;
+                    item.offset == 0;
+                });
+
+                seq_simple.start(env.md_rx_agent.sequencer);
+            end
+
+            /*
             repeat(4) begin
                 cfs_md_sequence_simple_master seq_simple = cfs_md_sequence_simple_master::type_id::create("seq_simple");
                 seq_simple.set_sequencer(env.md_rx_agent.sequencer); // This is needed because in the randomisation we are using 
@@ -45,6 +68,7 @@ class cfs_algn_test_random extends cfs_algn_test_base;
 
                 seq_simple.start(env.md_rx_agent.sequencer);
             end
+            */
             
             #(100ns);
  
