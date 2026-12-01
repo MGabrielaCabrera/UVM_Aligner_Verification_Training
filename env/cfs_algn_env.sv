@@ -76,6 +76,11 @@
 
                 // Connecting the config pointer of the model (need for the constraints as they need the width_size)
                 model.env_config = env_config;
+
+                // Pass the information from the MD agents to the model
+                md_rx_agent.monitor.output_port.connect(model.port_in_rx);
+                md_tx_agent.monitor.output_port.connect(model.port_in_tx);
+
             endfunction
 
             virtual function void handler_reset(uvm_phase phase);

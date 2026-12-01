@@ -1,6 +1,9 @@
 `ifndef CFS_ALGN_MODEL_SV
     `define CFS_ALGN_MODEL_SV
 
+    `uvm_analysis_imp_decl(_in_rx)
+    `uvm_analysis_imp_decl(_in_tx)
+
     class cfs_algn_model extends uvm_component implements uvm_ext_reset_handler;
 
         `uvm_component_utils(cfs_algn_model)
@@ -12,8 +15,17 @@
         // to information like the data width (used in the constraints)
         cfs_algn_env_config env_config;
 
+        // Analysis implementation port for receiving information from the RX side
+        uvm_analysis_imp_in_rx#(cfs_md_item_mon, cfs_algn_model) port_in_rx;
+        
+        // Analysis implementation port for receiving information from the TX side
+        uvm_analysis_imp_in_tx#(cfs_md_item_mon, cfs_algn_model) port_in_tx;
+
         function new(string name = "", uvm_component parent = null);
             super.new(.name(name), .parent(parent));
+
+            port_in_rx = new("port_in_rx", this);
+            port_in_tx = new("port_in_tx", this);
         endfunction
 
         function  void build_phase(uvm_phase phase);
@@ -47,6 +59,15 @@
         virtual function void handler_reset(uvm_phase phase);
             reg_block.reset("HARD");
         endfunction
+
+        virtual function void write_in_rx(cfs_md_item_mon item_mon);
+            `uvm_info("DEBUG", $sformatf("Model received information from the RX agent: %0s", item_mon.convert2string()), UVM_NONE)
+        endfunction
+
+        virtual function void write_in_tx(cfs_md_item_mon item_mon);
+            `uvm_info("DEBUG", $sformatf("Model received information from the TX agent: %0s", item_mon.convert2string()), UVM_NONE)
+        endfunction
+
 
     endclass
 
