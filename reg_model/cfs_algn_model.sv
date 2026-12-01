@@ -73,10 +73,12 @@
             reg_block.reset("HARD");
         endfunction
 
+        // Function called when the rx monitor sends information to the model.
         virtual function void write_in_rx(cfs_md_item_mon item_mon);
             `uvm_info("DEBUG", $sformatf("Model received information from the RX agent: %0s", item_mon.convert2string()), UVM_NONE)
         endfunction
 
+        // Function called when the tx monitor sends information to the model.
         virtual function void write_in_tx(cfs_md_item_mon item_mon);
             `uvm_info("DEBUG", $sformatf("Model received information from the TX agent: %0s", item_mon.convert2string()), UVM_NONE)
         endfunction
