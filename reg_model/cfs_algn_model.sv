@@ -31,11 +31,17 @@
         uvm_analysis_port#(bit) port_out_irq;
 
         // Model of the RX FIFO
-        uvm_tlm_fifo#(cfs_md_item_mon) rx_fifo;
+        protected uvm_tlm_fifo#(cfs_md_item_mon) rx_fifo;
+
+        // Intermediate buffer containing information ready to be aligned
+        protected cfs_md_item_mon buffer[$];
 
         // Pointer to the process of the task pust_to_rx_fifo()
         local process process_push_to_rx_fifo;
 
+        // Pointer to the process of the task build_buffer()
+        local process process_build_buffer;
+        
         function new(string name = "", uvm_component parent = null);
             super.new(.name(name), .parent(parent));
 
@@ -80,8 +86,14 @@
             reg_block.reset("HARD");
 
             kill_process(process_push_to_rx_fifo);
+            kill_process(process_build_buffer);
 
             rx_fifo.flush();
+            buffer = {};
+
+            // Starting the intermediate buffer forever task, which will be used to store the 
+            //incoming data from the RX FIFO
+            build_buffer_nb();
         endfunction
 
         // Function to kill a process
@@ -138,6 +150,19 @@
             end
         endfunction
 
+        //Function for setting IRQ.RX_FIFO_EMPTY flag
+        protected virtual function void set_rx_fifo_empty();
+            void'(reg_block.IRQ.RX_FIFO_EMPTY.predict(1));
+            
+            `uvm_info("DEBUG", $sformatf("RX FIFO became empty - %0s: %0d",
+                                        reg_block.IRQEN.RX_FIFO_EMPTY.get_full_name(),
+                                        reg_block.IRQEN.RX_FIFO_EMPTY.get_mirrored_value()), UVM_NONE)
+            
+            if(reg_block.IRQEN.RX_FIFO_EMPTY.get_mirrored_value() == 1) begin
+                port_out_irq.write(1);
+            end
+        endfunction
+
         // Function for incrementing STATUS.CNT_DROP whenever an error is detected
         protected virtual function void inc_cnt_drop(cfs_md_response response);
             uvm_reg_data_t max_value = ('h1 << reg_block.STATUS.CNT_DROP.get_n_bits()) - 1;
@@ -166,6 +191,15 @@
             end
         endfunction
 
+        //Function to decrement STATS.RX_LVL whenever data is popped from RX FIFO
+        protected virtual function void dec_rx_lvl();
+            void'(reg_block.STATUS.RX_LVL.predict(reg_block.STATUS.RX_LVL.get_mirrored_value() - 1));
+            
+            if(reg_block.STATUS.RX_LVL.get_mirrored_value() == 0) begin
+                set_rx_fifo_empty();
+            end
+        endfunction
+
         // Task to push to RX FIFO the incoming data
         protected virtual task push_to_rx_fifo(cfs_md_item_mon item);
             rx_fifo.put(item); // push_to_rx_fifo is a task because put() is a task that
@@ -179,6 +213,52 @@
             
             port_out_rx.write(CFS_MD_OKAY);
         endtask
+
+        //Task to pop from RX FIFO
+        protected virtual task pop_from_rx_fifo(ref cfs_md_item_mon item);
+            rx_fifo.get(item);
+            
+            dec_rx_lvl();
+            
+            `uvm_info("DEBUG", $sformatf("RX FIFO pop - new level: %0d, popped entry: %0s",
+                                        reg_block.STATUS.RX_LVL.get_mirrored_value(),
+                                        item.convert2string()), UVM_NONE)
+        endtask
+
+        //Task for building the buffer
+        protected virtual task build_buffer(); 
+            cfs_algn_vif vif = env_config.get_vif();
+            
+            forever begin // !!!
+                int unsigned ctrl_size   = reg_block.CTRL.SIZE.get_mirrored_value();
+                int unsigned ctrl_offset = reg_block.CTRL.OFFSET.get_mirrored_value();
+                
+                if((buffer.sum() with (item.data.size())) <= ctrl_size) begin
+                    cfs_md_item_mon rx_item;
+                    pop_from_rx_fifo(rx_item);
+                    buffer.push_back(rx_item);
+                end
+                else begin
+                    @(posedge vif.clk);
+                end
+            end
+        endtask
+
+        //Function start the build_buffer() task (non blocking)
+        local virtual function void build_buffer_nb();
+            if(process_build_buffer != null) begin
+                `uvm_fatal("ALGORITHM_ISSUE", "Can not start two instances of build_buffer() tasks")
+            end
+            
+            fork
+                begin
+                    process_build_buffer = process::self();
+                    build_buffer();
+                    process_build_buffer = null;
+                end
+            join_none
+        
+        endfunction
 
         // Function to push to RX FIFO incoming data (non blocking)
         local virtual function void push_to_rx_fifo_nb(cfs_md_item_mon item);
