@@ -50,7 +50,7 @@
         endfunction
 
         virtual function void set_vif(cfs_algn_vif value);
-            if (value == null) begin
+            if (vif == null) begin
                 vif = value;
             end
             else begin
