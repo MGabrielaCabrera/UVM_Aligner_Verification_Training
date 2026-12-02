@@ -7,12 +7,18 @@
     `include "cfs_md_pkg.sv"
     `include "cfs_algn_reg_pkg.sv"
 
+    // Interfaces needs to be included outside the 
+    // package declaration
+    `include "cfs_algn_if.sv"
+
     package cfs_algn_pkg;
         import uvm_pkg::*;
         import uvm_ext_pkg::*;
         import cfs_apb_pkg::*;
         import cfs_md_pkg::*;
         import cfs_algn_reg_pkg::*;
+
+        `include "cfs_algn_types.sv"
         `include "cfs_algn_env_config.sv"
         `include "cfs_algn_clr_cnt_drop.sv"
         `include "cfs_algn_model.sv"
