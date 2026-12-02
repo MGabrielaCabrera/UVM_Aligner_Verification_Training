@@ -57,6 +57,18 @@ class cfs_algn_test_random extends cfs_algn_test_base;
                 seq_simple.start(env.md_rx_agent.sequencer);
             end
 
+            // Legal access to test the RX FIFO
+            begin
+                cfs_md_sequence_simple_master seq_simple = cfs_md_sequence_simple_master::type_id::create("seq_simple");
+                seq_simple.set_sequencer(env.md_rx_agent.sequencer);
+
+                void'(seq_simple.randomize() with {
+                    item.data.size() == 4;
+                    item.offset == 0;
+                });
+
+                seq_simple.start(env.md_rx_agent.sequencer);
+            end
             /*
             repeat(4) begin
                 cfs_md_sequence_simple_master seq_simple = cfs_md_sequence_simple_master::type_id::create("seq_simple");
