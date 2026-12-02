@@ -60,9 +60,19 @@
             endfunction
 
             virtual function void connect_phase(uvm_phase phase);
+                cfs_algn_vif vif;
+                string vif_name = "vif";
+                
                 cfs_apb_reg_adapter adapter = cfs_apb_reg_adapter::type_id::create("adapter", this);
                 
                 super.connect_phase(phase);
+
+                if(!uvm_config_db#(cfs_algn_vif)::get(this, "", vif_name, vif)) begin
+                    `uvm_fatal("NO_VIF", $sformatf("Could not get from the database the virtual interface using name \"%0s\"", vif_name))
+                end
+                else begin
+                    env_config.set_vif(vif);
+                end
 
                 predictor.adapter = adapter;
                 predictor.map = model.reg_block.default_map;

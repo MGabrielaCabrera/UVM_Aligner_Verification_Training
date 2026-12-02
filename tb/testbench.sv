@@ -17,6 +17,8 @@ module testbench();
   // Instance of the MD TX interface
   cfs_md_if#(`CFS_ALGN_TEST_ALGN_DATA_WIDTH) md_tx_if(.clk(clk));
 
+  // Instance of the Aligner interface
+  cfs_algn_if algn_if(.clk(clk));
   
   initial begin
     clk = 0;
@@ -57,6 +59,9 @@ module testbench();
     // MD interfaces to the database. These names must match the actual objects created in the environment.
     uvm_config_db#(virtual cfs_md_if#(`CFS_ALGN_TEST_ALGN_DATA_WIDTH))::set(null, "uvm_test_top.env.md_agent_slave", "vif", md_rx_if);
     uvm_config_db#(virtual cfs_md_if#(`CFS_ALGN_TEST_ALGN_DATA_WIDTH))::set(null, "uvm_test_top.env.md_agent_master", "vif", md_tx_if);
+
+    // Aligner interface to the database
+    uvm_config_db#(virtual cfs_algn_if)::set(null, "uvm_test_top.env", "vif", algn_if);
 
     // Run the test
     //The test name can be passed as an argument when running the simulation
