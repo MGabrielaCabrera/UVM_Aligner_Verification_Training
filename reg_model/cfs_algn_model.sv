@@ -33,6 +33,9 @@
         // Model of the RX FIFO
         protected uvm_tlm_fifo#(cfs_md_item_mon) rx_fifo;
 
+        // Model of the TX FIFO
+        protected uvm_tlm_fifo#(cfs_md_item_mon) tx_fifo;
+
         // Intermediate buffer containing information ready to be aligned
         protected cfs_md_item_mon buffer[$];
 
@@ -41,6 +44,9 @@
 
         // Pointer to the process of the task build_buffer()
         local process process_build_buffer;
+
+        // Pointer to the process of the task align()
+        local process process_align;
         
         function new(string name = "", uvm_component parent = null);
             super.new(.name(name), .parent(parent));
@@ -52,6 +58,7 @@
             port_out_irq = new("port_out_irq", this);
 
             rx_fifo = new("rx_fifo", this, 8);
+            tx_fifo = new("tx_fifo", this, 8);
         endfunction
 
         function  void build_phase(uvm_phase phase);
@@ -87,13 +94,16 @@
 
             kill_process(process_push_to_rx_fifo);
             kill_process(process_build_buffer);
+            kill_process(process_align);
 
             rx_fifo.flush();
+            tx_fifo.flush();
             buffer = {};
 
             // Starting the intermediate buffer forever task, which will be used to store the 
             //incoming data from the RX FIFO
             build_buffer_nb();
+            align_nb();
         endfunction
 
         // Function to kill a process
@@ -150,6 +160,19 @@
             end
         endfunction
 
+        // Function for setting the IRQ.TX_FIFO_FULL flag
+        protected virtual function void set_tx_fifo_full();
+            void'(reg_block.IRQ.TX_FIFO_FULL.predict(1));
+            
+            `uvm_info("DEBUG", $sformatf("TX FIFO became full - %0s: %0d",
+                                        reg_block.IRQEN.TX_FIFO_FULL.get_full_name(),
+                                        reg_block.IRQEN.TX_FIFO_FULL.get_mirrored_value()), UVM_NONE)
+            
+            if(reg_block.IRQEN.TX_FIFO_FULL.get_mirrored_value() == 1) begin
+                port_out_irq.write(1);
+            end
+        endfunction
+
         //Function for setting IRQ.RX_FIFO_EMPTY flag
         protected virtual function void set_rx_fifo_empty();
             void'(reg_block.IRQ.RX_FIFO_EMPTY.predict(1));
@@ -191,6 +214,15 @@
             end
         endfunction
 
+        // Function to increment STATUS.TX_LVL whenever new data is pushed in Tx FIFO
+        protected virtual function void inc_tx_lvl();
+            void'(reg_block.STATUS.TX_LVL.predict(reg_block.STATUS.TX_LVL.get_mirrored_value() + 1));
+            
+            if(reg_block.STATUS.TX_LVL.get_mirrored_value() == tx_fifo.size()) begin
+                set_tx_fifo_full();
+            end
+        endfunction
+
         //Function to decrement STATS.RX_LVL whenever data is popped from RX FIFO
         protected virtual function void dec_rx_lvl();
             void'(reg_block.STATUS.RX_LVL.predict(reg_block.STATUS.RX_LVL.get_mirrored_value() - 1));
@@ -212,6 +244,19 @@
                                         item.convert2string()), UVM_NONE)
             
             port_out_rx.write(CFS_MD_OKAY);
+        endtask
+
+        // Task to push to TX FIFO the incoming data
+        protected virtual task push_to_tx_fifo(cfs_md_item_mon item);
+            tx_fifo.put(item); // push_to_tx_fifo is a task because put() is a task that
+                               // waits until there is space in the FIFO.
+            
+            inc_tx_lvl();
+            
+            `uvm_info("DEBUG", $sformatf("TX FIFO push - new level: %0d, pushed entry: %0s",
+                                        reg_block.STATUS.TX_LVL.get_mirrored_value(),
+                                        item.convert2string()), UVM_NONE)
+            
         endtask
 
         //Task to pop from RX FIFO
@@ -244,6 +289,104 @@
             end
         endtask
 
+        //Task for performing the align logic
+        protected virtual task align();
+            cfs_algn_vif vif = env_config.get_vif();
+            
+            forever begin
+                int unsigned ctrl_size   = reg_block.CTRL.SIZE.get_mirrored_value();
+                int unsigned ctrl_offset = reg_block.CTRL.OFFSET.get_mirrored_value();
+                
+                uvm_wait_for_nba_region(); // To allow the intermediate buffer to push data
+                
+                // We check if there are enough bytes in the intermediate buffer to perform the alignment. 
+                // If not, we wait for more data to arrive.
+                if(ctrl_size <= (buffer.sum() with (item.data.size()))) begin
+                    // While the same condition is true, we keep aligning the data
+                    while(ctrl_size <= (buffer.sum() with (item.data.size()))) begin
+                        cfs_md_item_mon tx_item = cfs_md_item_mon::type_id::create("tx_item", this);
+                
+                        tx_item.offset = ctrl_offset;
+                    
+                        void'(tx_item.begin_tr(buffer[0].get_begin_time()));
+                    
+                        while(tx_item.data.size() != ctrl_size) begin
+                            cfs_md_item_mon buffer_item = buffer.pop_front();
+                    
+                            // We check if we need to split the item in two
+                            if(tx_item.data.size() + buffer_item.data.size() <= ctrl_size) begin
+                        
+                                foreach(buffer_item.data[idx]) begin
+                                    tx_item.data.push_back(buffer_item.data[idx]);
+                                end
+                                // We have finished the aligment
+                                if(tx_item.data.size() == ctrl_size) begin
+                                    tx_item.end_tr(buffer_item.get_end_time());
+                        
+                                    push_to_tx_fifo(tx_item);
+                                end
+                            end 
+                            else begin
+                                // We need to check how many bytes we need to complete the 
+                                // alignment and split the item in two
+                                int unsigned num_bytes_needed = ctrl_size - tx_item.data.size();
+                                cfs_md_item_mon splitted_items[$];
+                        
+                                split(num_bytes_needed, buffer_item, splitted_items);
+
+                                // The remain of the data is pushed back to the intermediate buffer,
+                                // so it can be used in the next alignment
+                                buffer.push_front(splitted_items[1]);
+                                buffer.push_front(splitted_items[0]);
+                            end
+                        end
+                    end
+                end
+                else begin
+                    @(posedge vif.clk);
+                end
+            end 
+        endtask
+
+
+        // Function to split an item in two
+        protected virtual function void split(int unsigned num_bytes, cfs_md_item_mon item, ref cfs_md_item_mon items[$]);
+            if((num_bytes == 0) || (num_bytes >= item.data.size())) begin
+                `uvm_fatal("ALGORITHM_ISSUE", $sformatf("Can not split an item using as num_bytes a value of %0d. The size of the data queue in the item is %0d",
+                                                        num_bytes, item.data.size()))
+            end 
+        
+            for(int i = 0; i < 2; i++) begin
+                cfs_md_item_mon splitted_item = cfs_md_item_mon::type_id::create("splitted_item", this);
+                
+                if(i == 0) begin
+                    splitted_item.offset = item.offset;
+                
+                    for(int j = 0; j < num_bytes; j++) begin
+                        splitted_item.data.push_back(item.data[j]);
+                    end
+                end 
+                else begin
+                    splitted_item.offset = item.offset + num_bytes;        
+                    for(int j = num_bytes; j < item.data.size(); j++) begin
+                        splitted_item.data.push_back(item.data[j]);
+                    end
+                end
+                
+                splitted_item.prev_item_delay = item.prev_item_delay;
+                splitted_item.length          = item.length;
+                splitted_item.response        = item.response;
+                
+                void'(splitted_item.begin_tr(item.get_begin_time()));
+                
+                if(!item.is_active()) begin
+                    splitted_item.end_tr(item.get_end_time());
+                end 
+                
+                items.push_back(splitted_item);
+            end
+        endfunction
+
         //Function start the build_buffer() task (non blocking)
         local virtual function void build_buffer_nb();
             if(process_build_buffer != null) begin
@@ -255,6 +398,22 @@
                     process_build_buffer = process::self();
                     build_buffer();
                     process_build_buffer = null;
+                end
+            join_none
+        
+        endfunction
+
+        //Function start the align() task (non blocking)
+        local virtual function void align_nb();
+            if(process_align != null) begin
+                `uvm_fatal("ALGORITHM_ISSUE", "Can not start two instances of align() tasks")
+            end
+            
+            fork
+                begin
+                    process_align = process::self();
+                    align();
+                    process_align = null;
                 end
             join_none
         
