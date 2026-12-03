@@ -39,7 +39,7 @@
         // Intermediate buffer containing information ready to be aligned
         protected cfs_md_item_mon buffer[$];
 
-        // Pointer to the process of the task pust_to_rx_fifo()
+        // Pointer to the process of the task push_to_rx_fifo()
         local process process_push_to_rx_fifo;
 
         // Pointer to the process of the task build_buffer()
@@ -47,6 +47,12 @@
 
         // Pointer to the process of the task align()
         local process process_align;
+
+        // Pointer to the process tx_ctrl
+        local process process_tx_ctrl;
+
+        // Event to synchronize the completing of the TX transaction
+        protected uvm_event tx_complete;
         
         function new(string name = "", uvm_component parent = null);
             super.new(.name(name), .parent(parent));
@@ -59,6 +65,7 @@
 
             rx_fifo = new("rx_fifo", this, 8);
             tx_fifo = new("tx_fifo", this, 8);
+            tx_complete = new("tx_complete");
         endfunction
 
         function  void build_phase(uvm_phase phase);
@@ -95,6 +102,9 @@
             kill_process(process_push_to_rx_fifo);
             kill_process(process_build_buffer);
             kill_process(process_align);
+            kill_process(process_tx_ctrl);
+
+            tx_complete.reset();
 
             rx_fifo.flush();
             tx_fifo.flush();
@@ -104,6 +114,7 @@
             //incoming data from the RX FIFO
             build_buffer_nb();
             align_nb();
+            tx_ctrl_nb();
         endfunction
 
         // Function to kill a process
@@ -173,6 +184,19 @@
             end
         endfunction
 
+        // Function for setting the IRQ.TX_FIFO_EMPTY flag
+        protected virtual function void set_tx_fifo_empty();
+            void'(reg_block.IRQ.TX_FIFO_EMPTY.predict(1));
+            
+            `uvm_info("DEBUG", $sformatf("TX FIFO became empty - %0s: %0d",
+                                        reg_block.IRQEN.TX_FIFO_EMPTY.get_full_name(),
+                                        reg_block.IRQEN.TX_FIFO_EMPTY.get_mirrored_value()), UVM_NONE)
+            
+            if(reg_block.IRQEN.TX_FIFO_EMPTY.get_mirrored_value() == 1) begin
+                port_out_irq.write(1);
+            end
+        endfunction
+
         //Function for setting IRQ.RX_FIFO_EMPTY flag
         protected virtual function void set_rx_fifo_empty();
             void'(reg_block.IRQ.RX_FIFO_EMPTY.predict(1));
@@ -232,6 +256,15 @@
             end
         endfunction
 
+        // Function to decrement STATUS.TX_LVL whenever data is popped from TX FIFO
+        protected virtual function void dec_tx_lvl();
+            void'(reg_block.STATUS.TX_LVL.predict(reg_block.STATUS.TX_LVL.get_mirrored_value() - 1));
+            
+            if(reg_block.STATUS.TX_LVL.get_mirrored_value() == 0) begin
+                set_tx_fifo_empty();
+            end
+        endfunction
+
         // Task to push to RX FIFO the incoming data
         protected virtual task push_to_rx_fifo(cfs_md_item_mon item);
             rx_fifo.put(item); // push_to_rx_fifo is a task because put() is a task that
@@ -268,6 +301,18 @@
             `uvm_info("DEBUG", $sformatf("RX FIFO pop - new level: %0d, popped entry: %0s",
                                         reg_block.STATUS.RX_LVL.get_mirrored_value(),
                                         item.convert2string()), UVM_NONE)
+        endtask
+
+        // Task to pop from TX FIFO
+        protected virtual task pop_from_tx_fifo(ref cfs_md_item_mon item);
+            tx_fifo.get(item);
+            
+            dec_tx_lvl();
+            
+            `uvm_info("DEBUG", $sformatf("TX FIFO pop - new level: %0d, popped entry: %0s",
+                                        reg_block.STATUS.TX_LVL.get_mirrored_value(),
+                                        item.convert2string()), UVM_NONE)
+            
         endtask
 
         //Task for building the buffer
@@ -416,7 +461,6 @@
                     process_align = null;
                 end
             join_none
-        
         endfunction
 
         // Function to push to RX FIFO incoming data (non blocking)
@@ -429,6 +473,34 @@
                     process_push_to_rx_fifo = process::self();
                     push_to_rx_fifo(item);
                     process_push_to_rx_fifo = null;
+                end
+            join_none
+        endfunction
+
+        //Task to model the TX Controller
+        protected virtual task tx_ctrl();
+            cfs_md_item_mon item;
+            
+            forever begin
+                pop_from_tx_fifo(item);
+                
+                port_out_tx.write(item);
+                
+                tx_complete.wait_trigger();
+            end
+        endtask
+
+        //Function start the tx_ctrl() task (non blocking)
+        local virtual function void tx_ctrl_nb();
+            if(process_tx_ctrl != null) begin
+                `uvm_fatal("ALGORITHM_ISSUE", "Can not start two instances of tx_ctrl() tasks")
+            end
+            
+            fork
+                begin
+                    process_tx_ctrl = process::self();
+                    tx_ctrl();
+                    process_tx_ctrl = null;
                 end
             join_none
         endfunction
@@ -456,7 +528,9 @@
 
         // Function called when the tx monitor sends information to the model.
         virtual function void write_in_tx(cfs_md_item_mon item_mon);
-            `uvm_info("DEBUG", $sformatf("Model received information from the TX agent: %0s", item_mon.convert2string()), UVM_NONE)
+            if(item_mon.is_active()) begin
+                tx_complete.trigger();
+            end
         endfunction
 
 
