@@ -82,7 +82,7 @@ class cfs_algn_test_random extends cfs_algn_test_base;
             end
             */
             
-            #(100ns);
+            #(500ns);
  
 
             `uvm_info("DEBUG", "End of test", UVM_LOW);
