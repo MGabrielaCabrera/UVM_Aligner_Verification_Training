@@ -12,6 +12,9 @@
         // Aligner data_width
         local int unsigned algn_data_width;
 
+        // Threshold in clock cycles, in which to wait for the RX response (scoreboard)
+        local int unsigned exp_rx_response_threshold;
+
         `uvm_component_utils(cfs_algn_env_config)
 
         function new(string name = "", uvm_component parent = null);
@@ -19,6 +22,7 @@
 
             has_checks = 1;
             algn_data_width = 8;
+            exp_rx_response_threshold = 10;
         endfunction
 
         virtual function bit get_has_checks();
@@ -67,6 +71,14 @@
             else begin
                 `uvm_info("ALGN_CONFIG", "The Aligner virtual interface is consifured at \"Start of simulation\" phase", UVM_DEBUG)
             end
+        endfunction
+
+        virtual function int unsigned get_exp_rx_response_threshold();
+            return exp_rx_response_threshold;
+        endfunction
+
+        virtual function void set_exp_rx_response_threshold(int unsigned value);
+            exp_rx_response_threshold = value;
         endfunction
     endclass
 `endif
