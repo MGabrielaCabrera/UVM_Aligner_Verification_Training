@@ -27,6 +27,11 @@
         // Analysis port for receiving TX information from the agents
         uvm_analysis_imp_in_agent_tx#(cfs_md_item_mon, cfs_algn_scoreboard) port_in_agent_tx;
 
+        // Queue for the expected responses on RX Interface
+        protected cfs_md_response exp_rx_responses[$];
+
+        // Queue for the processes associated with task exp_rx_response_watchdog()
+        local process process_exp_rx_response_watchdog[$];
 
         `uvm_component_utils(cfs_algn_scoreboard)
 
@@ -41,9 +46,26 @@
         endfunction
 
         virtual function void handler_reset(uvm_phase phase);
+            exp_rx_responses.delete();
+            kill_processes_from_queue(process_exp_rx_response_watchdog);
+        endfunction
+
+        // Function to kill all the processes from a queue
+        virtual function void kill_processes_from_queue(ref process processes[$]);
+            while(processes.size() > 0) begin
+                processes[0].kill();
+                void'(processes.pop_front());
+            end
         endfunction
 
         virtual function void write_in_model_rx(cfs_md_response response);
+            if( exp_rx_responses.size() >= 1) begin
+                `uvm_error("ALGORITHM_ISSUE", $sformatf("Something went wrong as there are already %0d entries in exp_rx_responses and just received one more",
+                                                    exp_rx_responses.size()))
+            end
+
+            exp_rx_responses.push_back(response);
+            exp_rx_response_watchdog_nb(response);
         endfunction    
 
         virtual function void write_in_model_tx(cfs_md_item_mon item_mon);
@@ -53,10 +75,58 @@
         endfunction
 
         virtual function void write_in_agent_rx(cfs_md_item_mon item_mon);
+            if(!item_mon.is_active()) begin
+                cfs_md_response exp_response = exp_rx_responses.pop_front();
+                process_exp_rx_response_watchdog[0].kill();
+                
+                void'(process_exp_rx_response_watchdog.pop_front());
+                
+                if(env_config.get_has_checks()) begin
+                    if(item_mon.response != exp_response) begin
+                        `uvm_error("DUT_ERROR", $sformatf("Mismatch detected for the RX response -> expected: %0s, received: %0s, item: %0s",
+                                                        exp_response.name(), item_mon.response.name(), item_mon.convert2string()))
+                    end
+                end
+            end
         endfunction
 
         virtual function void write_in_agent_tx(cfs_md_item_mon item_mon);
         endfunction
-    endclass
+
+        
+        //Task for waiting for DUT to output its RX response
+        protected virtual task exp_rx_response_watchdog(cfs_md_response response);
+            cfs_algn_vif vif  = env_config.get_vif();
+            int unsigned threshold = env_config.get_exp_rx_response_threshold();
+            time start_time = $time();
+            
+            repeat(threshold) begin
+                @(posedge vif.clk);
+            end 
+            
+            if(env_config.get_has_checks()) begin 
+                `uvm_error("DUT_ERROR", $sformatf("The RX response, with value %0s, expected from time %0t, was not received after %0d clock cycles", response.value, start_time, threshold));
+            end
+        endtask
+
+    
+        //Function to start the task exp_rx_response_watchdog
+        local function void exp_rx_response_watchdog_nb(cfs_md_response response);
+            fork
+                begin
+                    process p = process::self();
+                    process_exp_rx_response_watchdog.push_back(p);
+                    exp_rx_response_watchdog(response);
+                    
+                    if(process_exp_rx_response_watchdog.size() == 0) begin
+                        `uvm_fatal("ALGORITHM_ISSUE", "At the end of task exp_rx_response_watchdog the queue of processes process_exp_rx_response_watchdog is empty")
+                    end 
+                    
+                    void'(process_exp_rx_response_watchdog.pop_front());
+                end
+            join_none
+        endfunction
+        
+        endclass
 
 `endif
