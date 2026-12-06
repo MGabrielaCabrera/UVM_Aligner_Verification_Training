@@ -15,6 +15,9 @@
         // Threshold in clock cycles, in which to wait for the RX response (scoreboard)
         local int unsigned exp_rx_response_threshold;
 
+       // Threshold in clock cycles, in which to wait for the TX item (scoreboard)
+        local int unsigned exp_tx_item_threshold;
+
         `uvm_component_utils(cfs_algn_env_config)
 
         function new(string name = "", uvm_component parent = null);
@@ -23,6 +26,7 @@
             has_checks = 1;
             algn_data_width = 8;
             exp_rx_response_threshold = 10;
+            exp_tx_item_threshold = 10;
         endfunction
 
         virtual function bit get_has_checks();
@@ -69,7 +73,7 @@
                 `uvm_fatal("ALGORITHM_ISSUE", "The Aligner virtual interface is not configured at \"Start of simulation\" phase")
             end
             else begin
-                `uvm_info("ALGN_CONFIG", "The Aligner virtual interface is consifured at \"Start of simulation\" phase", UVM_DEBUG)
+                `uvm_info("ALGN_CONFIG", "The Aligner virtual interface is configured at \"Start of simulation\" phase", UVM_DEBUG)
             end
         endfunction
 
@@ -79,6 +83,14 @@
 
         virtual function void set_exp_rx_response_threshold(int unsigned value);
             exp_rx_response_threshold = value;
+        endfunction
+
+        virtual function int unsigned get_exp_tx_item_threshold();
+            return exp_tx_item_threshold;
+        endfunction
+
+        virtual function void set_exp_tx_item_threshold(int unsigned value);
+            exp_tx_item_threshold = value;
         endfunction
     endclass
 `endif
