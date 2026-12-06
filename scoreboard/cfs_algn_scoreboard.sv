@@ -30,8 +30,14 @@
         // Queue for the expected responses on RX Interface
         protected cfs_md_response exp_rx_responses[$];
 
+        // Queue for the expected responses on TX Interface
+        protected cfs_md_item_mon exp_tx_items[$];
+
         // Queue for the processes associated with task exp_rx_response_watchdog()
         local process process_exp_rx_response_watchdog[$];
+
+        // Queue for the processes associated with task exp_tx_item_watchdog()
+        local process process_exp_tx_item_watchdog[$];
 
         `uvm_component_utils(cfs_algn_scoreboard)
 
@@ -47,7 +53,9 @@
 
         virtual function void handler_reset(uvm_phase phase);
             exp_rx_responses.delete();
+            exp_tx_items.delete();
             kill_processes_from_queue(process_exp_rx_response_watchdog);
+            kill_processes_from_queue(process_exp_tx_item_watchdog);
         endfunction
 
         // Function to kill all the processes from a queue
@@ -69,6 +77,14 @@
         endfunction    
 
         virtual function void write_in_model_tx(cfs_md_item_mon item_mon);
+            `uvm_info("DEBUG", $sformatf("Received TX item from model: %0s", item_mon.convert2string()), UVM_DEBUG)
+            if( exp_tx_items.size() >= 1) begin
+                `uvm_error("ALGORITHM_ISSUE", $sformatf("Something went wrong as there are already %0d entries in exp_tx_items and just received one more",
+                                                    exp_tx_items.size()))
+            end
+
+            exp_tx_items.push_back(item_mon);
+            exp_tx_item_watchdog_nb(item_mon);
         endfunction
 
         virtual function void write_in_model_irq(bit irq);
@@ -91,6 +107,25 @@
         endfunction
 
         virtual function void write_in_agent_tx(cfs_md_item_mon item_mon);
+            `uvm_info("DEBUG", $sformatf("Received TX item from agent: %0s", item_mon.convert2string()), UVM_DEBUG)
+            if(!item_mon.is_active()) begin
+                cfs_md_item_mon exp_item = exp_tx_items.pop_front();
+                process_exp_tx_item_watchdog[0].kill();
+                
+                void'(process_exp_tx_item_watchdog.pop_front());
+                
+                if(env_config.get_has_checks()) begin
+                    if(item_mon.data != exp_item.data) begin
+                        `uvm_error("DUT_ERROR", $sformatf("Mismatch detected for the TX data -> expected: %0s, received: %0s",
+                                                        exp_item.convert2string(), item_mon.convert2string()))
+                    end
+                
+                    if(item_mon.offset != exp_item.offset) begin
+                        `uvm_error("DUT_ERROR", $sformatf("Mismatch detected for the TX offset -> expected: %0s, received: %0s",
+                                                        exp_item.convert2string(), item_mon.convert2string()))
+                    end
+                end
+            end
         endfunction
 
         
@@ -105,10 +140,24 @@
             end 
             
             if(env_config.get_has_checks()) begin 
-                `uvm_error("DUT_ERROR", $sformatf("The RX response, with value %0s, expected from time %0t, was not received after %0d clock cycles", response.value, start_time, threshold));
+                `uvm_error("DUT_ERROR", $sformatf("The RX response, with value %0s, expected from time %0t, was not received after %0d clock cycles", response.name(), start_time, threshold));
             end
         endtask
 
+        //Task for waiting for DUT to output its TX response
+        protected virtual task exp_tx_item_watchdog(cfs_md_item_mon item_mon);
+            cfs_algn_vif vif  = env_config.get_vif();
+            int unsigned threshold = env_config.get_exp_tx_item_threshold();
+            time start_time = $time();
+            
+            repeat(threshold) begin
+                @(posedge vif.clk);
+            end 
+            
+            if(env_config.get_has_checks()) begin 
+                `uvm_error("DUT_ERROR", $sformatf("The TX item, with value %0s, expected from time %0t, was not received after %0d clock cycles", item_mon.response.name(), start_time, threshold));
+            end
+        endtask
     
         //Function to start the task exp_rx_response_watchdog
         local function void exp_rx_response_watchdog_nb(cfs_md_response response);
@@ -126,7 +175,23 @@
                 end
             join_none
         endfunction
-        
+
+            //Function to start the task exp_tx_item_watchdog
+        local function void exp_tx_item_watchdog_nb(cfs_md_item_mon item_mon);
+            fork
+                begin
+                    process p = process::self();
+                    process_exp_tx_item_watchdog.push_back(p);
+                    exp_tx_item_watchdog(item_mon);
+                    
+                    if(process_exp_tx_item_watchdog.size() == 0) begin
+                        `uvm_fatal("ALGORITHM_ISSUE", "At the end of task exp_tx_item_watchdog the queue of processes process_exp_tx_item_watchdog is empty")
+                    end 
+                    
+                    void'(process_exp_tx_item_watchdog.pop_front());
+                end
+            join_none
+        endfunction 
         endclass
 
 `endif
