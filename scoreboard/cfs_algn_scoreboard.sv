@@ -77,7 +77,6 @@
         endfunction    
 
         virtual function void write_in_model_tx(cfs_md_item_mon item_mon);
-            `uvm_info("DEBUG", $sformatf("Received TX item from model: %0s", item_mon.convert2string()), UVM_DEBUG)
             if( exp_tx_items.size() >= 1) begin
                 `uvm_error("ALGORITHM_ISSUE", $sformatf("Something went wrong as there are already %0d entries in exp_tx_items and just received one more",
                                                     exp_tx_items.size()))
@@ -107,7 +106,6 @@
         endfunction
 
         virtual function void write_in_agent_tx(cfs_md_item_mon item_mon);
-            `uvm_info("DEBUG", $sformatf("Received TX item from agent: %0s", item_mon.convert2string()), UVM_DEBUG)
             if(!item_mon.is_active()) begin
                 cfs_md_item_mon exp_item = exp_tx_items.pop_front();
                 process_exp_tx_item_watchdog[0].kill();

@@ -528,7 +528,7 @@
 
         // Function called when the tx monitor sends information to the model.
         virtual function void write_in_tx(cfs_md_item_mon item_mon);
-            if(item_mon.is_active()) begin
+            if(!item_mon.is_active()) begin
                 tx_complete.trigger();
             end
         endfunction
