@@ -33,11 +33,20 @@
         // Queue for the expected responses on TX Interface
         protected cfs_md_item_mon exp_tx_items[$];
 
+        // Expected interrupt requests
+        protected bit exp_irqs[$];
+
         // Queue for the processes associated with task exp_rx_response_watchdog()
         local process process_exp_rx_response_watchdog[$];
 
         // Queue for the processes associated with task exp_tx_item_watchdog()
         local process process_exp_tx_item_watchdog[$];
+
+        // Queue for the processes associated with task exp_irq_watchdog()
+        local process process_exp_irq_watchdog[$];
+
+        // Process associated with task rcv_irq()
+        local process process_rcv_irq;
 
         `uvm_component_utils(cfs_algn_scoreboard)
 
@@ -54,8 +63,18 @@
         virtual function void handler_reset(uvm_phase phase);
             exp_rx_responses.delete();
             exp_tx_items.delete();
+            exp_irqs.delete();
+
             kill_processes_from_queue(process_exp_rx_response_watchdog);
             kill_processes_from_queue(process_exp_tx_item_watchdog);
+            kill_processes_from_queue(process_exp_irq_watchdog);
+
+            if(process_rcv_irq != null) begin
+                process_rcv_irq.kill();
+                process_rcv_irq = null;
+            end
+
+            rcv_irq_nb();
         endfunction
 
         // Function to kill all the processes from a queue
@@ -87,6 +106,13 @@
         endfunction
 
         virtual function void write_in_model_irq(bit irq);
+            if( exp_irqs.size() >= 5) begin // Limiting the number to more than 1 because the model can be faster than the DUT
+                `uvm_error("ALGORITHM_ISSUE", $sformatf("Something went wrong as there are already %0d entries in exp_irqs and just received one more",
+                                                    exp_irqs.size()))
+            end
+
+            exp_irqs.push_back(irq);
+            exp_irq_watchdog_nb(irq);
         endfunction
 
         virtual function void write_in_agent_rx(cfs_md_item_mon item_mon);
@@ -156,6 +182,21 @@
                 `uvm_error("DUT_ERROR", $sformatf("The TX item, with value %0s, expected from time %0t, was not received after %0d clock cycles", item_mon.response.name(), start_time, threshold));
             end
         endtask
+
+        //Task for waiting for DUT to output its IRQ
+        protected virtual task exp_irq_watchdog(bit irq);
+            cfs_algn_vif vif  = env_config.get_vif();
+            int unsigned threshold = env_config.get_exp_irq_threshold();
+            time start_time = $time();
+            
+            repeat(threshold) begin
+                @(posedge vif.clk);
+            end 
+            
+            if(env_config.get_has_checks()) begin 
+                `uvm_error("DUT_ERROR", $sformatf("The IRQ, expected from time %0t, was not received after %0d clock cycles", start_time, threshold));
+            end
+        endtask
     
         //Function to start the task exp_rx_response_watchdog
         local function void exp_rx_response_watchdog_nb(cfs_md_response response);
@@ -174,7 +215,7 @@
             join_none
         endfunction
 
-            //Function to start the task exp_tx_item_watchdog
+        //Function to start the task exp_tx_item_watchdog
         local function void exp_tx_item_watchdog_nb(cfs_md_item_mon item_mon);
             fork
                 begin
@@ -190,6 +231,58 @@
                 end
             join_none
         endfunction 
-        endclass
+
+        //Function to start the task exp_irq_watchdog
+        local function void exp_irq_watchdog_nb(bit irq);
+            fork
+                begin
+                    process p = process::self();
+                    process_exp_irq_watchdog.push_back(p);
+                    exp_irq_watchdog(irq);
+                    
+                    if(process_exp_irq_watchdog.size() == 0) begin
+                        `uvm_fatal("ALGORITHM_ISSUE", "At the end of task exp_irq_watchdog the queue of processes process_exp_irq_watchdog is empty")
+                    end 
+                    
+                    void'(process_exp_irq_watchdog.pop_front());
+                end
+            join_none
+        endfunction 
+
+
+        //Task to collect IRQ information from DUT
+        protected virtual task rcv_irq();
+            cfs_algn_vif vif = env_config.get_vif();
+            
+            forever begin
+                @(posedge vif.clk iff(vif.irq & vif.reset_n));   
+                if(exp_irqs.size() == 0) begin
+                    if(env_config.get_has_checks()) begin
+                            `uvm_error("DUT_ERROR", "Unexpected IRQ detected")
+                    end
+                end
+                else begin
+                    void'(exp_irqs.pop_front());
+                    process_exp_irq_watchdog[0].kill();
+                    void'(process_exp_irq_watchdog.pop_front); 
+                end
+            end
+        endtask
+        
+        //Function t start the rcv_irq() task
+        local virtual function void rcv_irq_nb();
+            if(process_rcv_irq != null) begin
+                `uvm_fatal("ALGORITHM_ISSUE", "Can not start two instances of rcv_irq() tasks")
+            end
+            
+            fork
+                begin
+                process_rcv_irq = process::self();
+                rcv_irq();
+                process_rcv_irq = null;
+                end
+            join_none
+        endfunction
+    endclass
 
 `endif

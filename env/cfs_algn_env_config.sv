@@ -18,6 +18,9 @@
        // Threshold in clock cycles, in which to wait for the TX item (scoreboard)
         local int unsigned exp_tx_item_threshold;
 
+        // Threshold in clock cycles, in which to wait for the IRQ (scoreboard)
+        local int unsigned exp_irq_threshold;
+
         `uvm_component_utils(cfs_algn_env_config)
 
         function new(string name = "", uvm_component parent = null);
@@ -27,6 +30,7 @@
             algn_data_width = 8;
             exp_rx_response_threshold = 10;
             exp_tx_item_threshold = 10;
+            exp_irq_threshold = 10;
         endfunction
 
         virtual function bit get_has_checks();
@@ -91,6 +95,14 @@
 
         virtual function void set_exp_tx_item_threshold(int unsigned value);
             exp_tx_item_threshold = value;
+        endfunction
+
+        virtual function int unsigned get_exp_irq_threshold();
+            return exp_irq_threshold;
+        endfunction
+
+        virtual function void set_exp_irq_threshold(int unsigned value);
+            exp_irq_threshold = value;
         endfunction
     endclass
 `endif
