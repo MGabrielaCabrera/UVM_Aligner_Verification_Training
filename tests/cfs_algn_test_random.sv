@@ -42,6 +42,7 @@ class cfs_algn_test_random extends cfs_algn_test_base;
             //env.model.reg_block.CTRL.SIZE.set(1);
             //env.model.reg_block.CTRL.update(status);
 
+            env.model.reg_block.IRQEN.write(status, 5'b11111);
             void'(env.model.reg_block.CTRL.randomize());
             env.model.reg_block.CTRL.update(status);
 

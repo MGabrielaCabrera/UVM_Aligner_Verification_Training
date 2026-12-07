@@ -2,7 +2,9 @@
     `define CFS_ALGN_IF_SV
 
     interface cfs_algn_if(input clk);
+        logic reset_n;
 
+        logic irq;
 
     endinterface
 `endif
