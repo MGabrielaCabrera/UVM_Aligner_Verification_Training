@@ -53,6 +53,21 @@
 
         // Event to synchronize the completing of the TX transaction
         protected uvm_event tx_complete;
+
+        // Processes to solve the synchronization issue (the TX and RX are independent so
+        // the FIFOs can have a new entry and still report a empty flag in the same clock cycle
+        // and the same thing with the full flag)
+        // Pointer to process from inside function set_rx_fifo_empty()
+        local process process_set_rx_fifo_empty;
+
+        // Pointer to process from inside function set_tx_fifo_empty()
+        local process process_set_tx_fifo_empty;
+
+        // Pointer to process from inside function set_tx_fifo_full()
+        local process process_set_tx_fifo_full;
+
+        // Pointer to process from inside function set_rx_fifo_full()
+        local process process_set_rx_fifo_full;
         
         function new(string name = "", uvm_component parent = null);
             super.new(.name(name), .parent(parent));
@@ -103,6 +118,11 @@
             kill_process(process_build_buffer);
             kill_process(process_align);
             kill_process(process_tx_ctrl);
+
+            kill_process(process_set_rx_fifo_empty);
+            kill_process(process_set_tx_fifo_empty);
+            kill_process(process_set_tx_fifo_full);
+            kill_process(process_set_rx_fifo_full);
 
             tx_complete.reset();
 
@@ -160,56 +180,147 @@
 
         // Function for setting the IRQ.RX_FIFO_FULL flag
         protected virtual function void set_rx_fifo_full();
-            void'(reg_block.IRQ.RX_FIFO_FULL.predict(1));
-            
-            `uvm_info("DEBUG", $sformatf("RX FIFO became full - %0s: %0d",
-                                        reg_block.IRQEN.RX_FIFO_FULL.get_full_name(),
-                                        reg_block.IRQEN.RX_FIFO_FULL.get_mirrored_value()), UVM_NONE)
-            
-            if(reg_block.IRQEN.RX_FIFO_FULL.get_mirrored_value() == 1) begin
-                port_out_irq.write(1);
-            end
+            fork
+                begin
+                    process_set_rx_fifo_full = process::self();
+
+                    repeat(2) begin
+                        uvm_wait_for_nba_region(); // We wait two execution time to wait for possible FIFO pop
+                    end
+
+                    void'(reg_block.IRQ.RX_FIFO_FULL.predict(1));
+                    
+                    `uvm_info("DEBUG", $sformatf("RX FIFO became full - %0s: %0d",
+                                                reg_block.IRQEN.RX_FIFO_FULL.get_full_name(),
+                                                reg_block.IRQEN.RX_FIFO_FULL.get_mirrored_value()), UVM_NONE)
+                    
+                    if(reg_block.IRQEN.RX_FIFO_FULL.get_mirrored_value() == 1) begin
+                        port_out_irq.write(1);
+                    end
+
+                    process_set_rx_fifo_full = null;
+                end
+            join_none
         endfunction
 
         // Function for setting the IRQ.TX_FIFO_FULL flag
         protected virtual function void set_tx_fifo_full();
-            void'(reg_block.IRQ.TX_FIFO_FULL.predict(1));
-            
-            `uvm_info("DEBUG", $sformatf("TX FIFO became full - %0s: %0d",
-                                        reg_block.IRQEN.TX_FIFO_FULL.get_full_name(),
-                                        reg_block.IRQEN.TX_FIFO_FULL.get_mirrored_value()), UVM_NONE)
-            
-            if(reg_block.IRQEN.TX_FIFO_FULL.get_mirrored_value() == 1) begin
-                port_out_irq.write(1);
-            end
+            fork
+                begin
+                    process_set_tx_fifo_full = process::self();
+
+                    repeat(2) begin
+                        uvm_wait_for_nba_region(); // We wait two execution time to wait for possible FIFO pop
+                    end
+
+                    void'(reg_block.IRQ.TX_FIFO_FULL.predict(1));
+                    
+                    `uvm_info("DEBUG", $sformatf("TX FIFO became full - %0s: %0d",
+                                                reg_block.IRQEN.TX_FIFO_FULL.get_full_name(),
+                                                reg_block.IRQEN.TX_FIFO_FULL.get_mirrored_value()), UVM_NONE)
+                    
+                    if(reg_block.IRQEN.TX_FIFO_FULL.get_mirrored_value() == 1) begin
+                        port_out_irq.write(1);
+                    end
+
+                    process_set_tx_fifo_full = null;
+                end
+            join_none
         endfunction
 
         // Function for setting the IRQ.TX_FIFO_EMPTY flag
         protected virtual function void set_tx_fifo_empty();
-            void'(reg_block.IRQ.TX_FIFO_EMPTY.predict(1));
-            
-            `uvm_info("DEBUG", $sformatf("TX FIFO became empty - %0s: %0d",
-                                        reg_block.IRQEN.TX_FIFO_EMPTY.get_full_name(),
-                                        reg_block.IRQEN.TX_FIFO_EMPTY.get_mirrored_value()), UVM_NONE)
-            
-            if(reg_block.IRQEN.TX_FIFO_EMPTY.get_mirrored_value() == 1) begin
-                port_out_irq.write(1);
-            end
+            fork
+                begin
+                    process_set_tx_fifo_empty = process::self();
+
+                    repeat(2) begin
+                        uvm_wait_for_nba_region(); // We wait two execution time to wait for possible FIFO push
+                    end
+                    
+                    void'(reg_block.IRQ.TX_FIFO_EMPTY.predict(1));
+                    
+                    `uvm_info("DEBUG", $sformatf("TX FIFO became empty - %0s: %0d",
+                                                reg_block.IRQEN.TX_FIFO_EMPTY.get_full_name(),
+                                                reg_block.IRQEN.TX_FIFO_EMPTY.get_mirrored_value()), UVM_NONE)
+                    
+                    if(reg_block.IRQEN.TX_FIFO_EMPTY.get_mirrored_value() == 1) begin
+                        port_out_irq.write(1);
+                    end
+
+                    process_set_tx_fifo_empty = null;
+                end
+            join_none
         endfunction
 
         //Function for setting IRQ.RX_FIFO_EMPTY flag
         protected virtual function void set_rx_fifo_empty();
-            void'(reg_block.IRQ.RX_FIFO_EMPTY.predict(1));
-            
-            `uvm_info("DEBUG", $sformatf("RX FIFO became empty - %0s: %0d",
-                                        reg_block.IRQEN.RX_FIFO_EMPTY.get_full_name(),
-                                        reg_block.IRQEN.RX_FIFO_EMPTY.get_mirrored_value()), UVM_NONE)
-            
-            if(reg_block.IRQEN.RX_FIFO_EMPTY.get_mirrored_value() == 1) begin
-                port_out_irq.write(1);
-            end
+            fork
+                begin
+                    process_set_rx_fifo_empty = process::self();
+
+                    repeat(2) begin
+                        uvm_wait_for_nba_region(); // We wait two execution time to wait for possible FIFO push
+                    end
+
+                    void'(reg_block.IRQ.RX_FIFO_EMPTY.predict(1));
+                    
+                    `uvm_info("DEBUG", $sformatf("RX FIFO became empty - %0s: %0d",
+                                                reg_block.IRQEN.RX_FIFO_EMPTY.get_full_name(),
+                                                reg_block.IRQEN.RX_FIFO_EMPTY.get_mirrored_value()), UVM_NONE)
+                    
+                    if(reg_block.IRQEN.RX_FIFO_EMPTY.get_mirrored_value() == 1) begin
+                        port_out_irq.write(1);
+                    end
+                    process_set_rx_fifo_empty = null;
+                end
+            join_none
         endfunction
 
+        // Function for killing a process from within function set_rx_fifo_empty()
+        protected virtual function void kill_set_rx_fifo_empty();
+            fork
+                begin
+                    uvm_wait_for_nba_region(); // We wait one execution time so the IRQ.RX_FIFO_EMPTY flag
+                                               // can be set in the same clock cycle as the FIFO becomes empty
+                    kill_process(process_set_rx_fifo_empty);
+                end
+            join_none
+        endfunction
+
+        // Function for killing a process from within function set_rx_fifo_empty()
+        protected virtual function void kill_set_rx_fifo_full();
+            fork
+                begin
+                    uvm_wait_for_nba_region(); // We wait one execution time so the IRQ.RX_FIFO_FULL flag
+                                               // can be set in the same clock cycle as the FIFO becomes full
+                    kill_process(process_set_rx_fifo_full);
+                end
+            join_none
+        endfunction
+
+
+        // Function for killing a process from within function set_tx_fifo_empty()
+        protected virtual function void kill_set_tx_fifo_empty();
+            fork
+                begin
+                    uvm_wait_for_nba_region(); // We wait one execution time so the IRQ.TX_FIFO_EMPTY flag
+                                               // can be set in the same clock cycle as the FIFO becomes empty
+                    kill_process(process_set_tx_fifo_empty);
+                end
+            join_none
+        endfunction
+
+        // Function for killing a process from within function set_rx_fifo_empty()
+        protected virtual function void kill_set_tx_fifo_full();
+            fork
+                begin
+                    uvm_wait_for_nba_region(); // We wait one execution time so the IRQ.TX_FIFO_FULL flag
+                                               // can be set in the same clock cycle as the FIFO becomes full
+                    kill_process(process_set_tx_fifo_full);
+                end
+            join_none
+        endfunction
         // Function for incrementing STATUS.CNT_DROP whenever an error is detected
         protected virtual function void inc_cnt_drop(cfs_md_response response);
             uvm_reg_data_t max_value = ('h1 << reg_block.STATUS.CNT_DROP.get_n_bits()) - 1;
@@ -269,6 +380,7 @@
         protected virtual task push_to_rx_fifo(cfs_md_item_mon item);
             rx_fifo.put(item); // push_to_rx_fifo is a task because put() is a task that
                                // waits until there is space in the FIFO.
+            kill_set_rx_fifo_empty(); // We kill the process that was setting the IRQ.RX_FIFO_EMPTY flag
             
             inc_rx_lvl();
             
@@ -284,6 +396,8 @@
             tx_fifo.put(item); // push_to_tx_fifo is a task because put() is a task that
                                // waits until there is space in the FIFO.
             
+            kill_set_tx_fifo_empty(); // We kill the process that was setting the IRQ.TX_FIFO_EMPTY flag
+            
             inc_tx_lvl();
             
             `uvm_info("DEBUG", $sformatf("TX FIFO push - new level: %0d, pushed entry: %0s",
@@ -295,6 +409,8 @@
         //Task to pop from RX FIFO
         protected virtual task pop_from_rx_fifo(ref cfs_md_item_mon item);
             rx_fifo.get(item);
+
+            kill_set_rx_fifo_empty(); // We kill the process that was setting the IRQ.RX_FIFO_EMPTY flag
             
             dec_rx_lvl();
             
@@ -306,6 +422,8 @@
         // Task to pop from TX FIFO
         protected virtual task pop_from_tx_fifo(ref cfs_md_item_mon item);
             tx_fifo.get(item);
+            
+            kill_set_tx_fifo_empty(); // We kill the process that was setting the IRQ.TX_FIFO_EMPTY flag
             
             dec_tx_lvl();
             
