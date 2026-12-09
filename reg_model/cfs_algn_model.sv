@@ -376,8 +376,38 @@
             end
         endfunction
 
+        //Task for trying to synchronize a push to RX FIFO with RTL
+        protected virtual task sync_push_to_rx_fifo();
+            cfs_algn_vif vif = env_config.get_vif();
+            
+            // We wait for 10 clock cycles to see if the RTL push to the RX FIFO, if not
+            // we report a warning and allow the model to push to the RX FIFO anyway. 
+            // This is done to try to slow down the model as it is faster than the RTL and
+            // generated IRQ that the RTL doesnt generate for this reason
+            fork
+                begin
+                    fork
+                        begin
+                            @(posedge vif.clk iff(vif.rx_fifo_push)); 
+                        end
+                        begin
+                            repeat(10) begin
+                                @(posedge vif.clk iff(reg_block.STATUS.RX_LVL.get_mirrored_value() < rx_fifo.size())); 
+                            end
+                            
+                            `uvm_warning("DUT_WARNING", "RX FIFO push did NOT synchronize with RTL")
+                        end
+                    join_any
+                    
+                    disable fork;
+                end
+            join
+        endtask
+
         // Task to push to RX FIFO the incoming data
         protected virtual task push_to_rx_fifo(cfs_md_item_mon item);
+            sync_push_to_rx_fifo();
+            
             rx_fifo.put(item); // push_to_rx_fifo is a task because put() is a task that
                                // waits until there is space in the FIFO.
             kill_set_rx_fifo_empty(); // We kill the process that was setting the IRQ.RX_FIFO_EMPTY flag
@@ -391,8 +421,40 @@
             port_out_rx.write(CFS_MD_OKAY);
         endtask
 
+        //Task for trying to synchronize a push to TX FIFO with RTL
+        protected virtual task sync_push_to_tx_fifo();
+            cfs_algn_vif vif = env_config.get_vif();
+            
+            // We wait for 10 clock cycles to see if the RTL push to the TX FIFO, if not
+            // we report a warning and allow the model to push to the TX FIFO anyway. 
+            // This is done to try to slow down the model as it is faster than the RTL and
+            // generated IRQ that the RTL doesnt generate for this reason
+            fork
+                begin
+                    fork
+                        begin
+                            @(posedge vif.clk iff(vif.tx_fifo_push)); 
+                        end
+                        begin
+                            // The condition is that the FIFO is not full
+                            repeat(10) begin
+                                @(posedge vif.clk iff(reg_block.STATUS.TX_LVL.get_mirrored_value() < tx_fifo.size())); 
+
+                            end
+                            
+                            `uvm_warning("DUT_WARNING", "TX FIFO push did NOT synchronize with RTL")
+                        end
+                    join_any
+                    
+                    disable fork;
+                end
+            join
+        endtask
+
         // Task to push to TX FIFO the incoming data
         protected virtual task push_to_tx_fifo(cfs_md_item_mon item);
+            sync_push_to_tx_fifo();
+            
             tx_fifo.put(item); // push_to_tx_fifo is a task because put() is a task that
                                // waits until there is space in the FIFO.
             
@@ -406,8 +468,40 @@
             
         endtask
 
+        //Task for trying to synchronize a pop from RX FIFO with RTL
+        protected virtual task sync_pop_from_rx_fifo();
+            cfs_algn_vif vif = env_config.get_vif();
+            
+            // We wait for 10 clock cycles to see if the RTL pop from the RX FIFO, if not
+            // we report a warning and allow the model to pop from the RX FIFO anyway. 
+            // This is done to try to slow down the model as it is faster than the RTL and
+            // generated IRQ that the RTL doesnt generate for this reason
+            fork
+                begin
+                    fork
+                        begin
+                            @(posedge vif.clk iff(vif.rx_fifo_pop)); 
+                        end
+                        begin
+                            repeat(10) begin
+                                // We check the RX FIFO is empty and the TX FIFO is not full
+                                @(posedge vif.clk iff((reg_block.STATUS.RX_LVL.get_mirrored_value() > 0) &&
+                                 (reg_block.STATUS.TX_LVL.get_mirrored_value() < tx_fifo.size())));                             
+                                end
+                            
+                            `uvm_warning("DUT_WARNING", "RX FIFO pop did NOT synchronize with RTL")
+                        end
+                    join_any
+                    
+                    disable fork;
+                end
+            join
+        endtask
+
         //Task to pop from RX FIFO
         protected virtual task pop_from_rx_fifo(ref cfs_md_item_mon item);
+            sync_pop_from_rx_fifo();
+            
             rx_fifo.get(item);
 
             kill_set_rx_fifo_empty(); // We kill the process that was setting the IRQ.RX_FIFO_EMPTY flag
@@ -419,8 +513,39 @@
                                         item.convert2string()), UVM_NONE)
         endtask
 
+        //Task for trying to synchronize a pop from TX FIFO with RTL
+        protected virtual task sync_pop_from_tx_fifo();
+            cfs_algn_vif vif = env_config.get_vif();
+            
+            // We wait for 10 clock cycles to see if the RTL pop from the TX FIFO, if not
+            // we report a warning and allow the model to pop from the TX FIFO anyway. 
+            // This is done to try to slow down the model as it is faster than the RTL and
+            // generated IRQ that the RTL doesnt generate for this reason
+            fork
+                begin
+                    fork
+                        begin
+                            @(posedge vif.clk iff(vif.tx_fifo_pop)); 
+                        end
+                        begin
+                            repeat(200) begin // 200 to cover the random delays
+                                // The condition is that TX FIFO is not empty
+                                @(posedge vif.clk iff(reg_block.STATUS.TX_LVL.get_mirrored_value() > 0)); 
+                            end
+                            
+                            `uvm_warning("DUT_WARNING", "TX FIFO pop did NOT synchronize with RTL")
+                        end
+                    join_any
+                    
+                    disable fork;
+                end
+            join
+        endtask
+
         // Task to pop from TX FIFO
         protected virtual task pop_from_tx_fifo(ref cfs_md_item_mon item);
+            sync_pop_from_tx_fifo();
+            
             tx_fifo.get(item);
             
             kill_set_tx_fifo_empty(); // We kill the process that was setting the IRQ.TX_FIFO_EMPTY flag
