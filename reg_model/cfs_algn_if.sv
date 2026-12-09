@@ -3,8 +3,13 @@
 
     interface cfs_algn_if(input clk);
         logic reset_n;
-
         logic irq;
+
+        // To probe the RTL and avoid synchronization problems
+        logic rx_fifo_push;
+        logic rx_fifo_pop;
+        logic tx_fifo_push;
+        logic tx_fifo_pop;
 
     endinterface
 `endif
