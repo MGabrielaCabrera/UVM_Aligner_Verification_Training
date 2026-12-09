@@ -54,6 +54,12 @@
         // Event to synchronize the completing of the TX transaction
         protected uvm_event tx_complete;
 
+        // Buffered value of the expected interrupt request
+        protected bit exp_irq;
+
+        // Pointer to the process of the task send_exp_irq()
+        local process process_send_exp_irq;
+
         // Processes to solve the synchronization issue (the TX and RX are independent so
         // the FIFOs can have a new entry and still report a empty flag in the same clock cycle
         // and the same thing with the full flag)
@@ -124,17 +130,21 @@
             kill_process(process_set_tx_fifo_full);
             kill_process(process_set_rx_fifo_full);
 
+            kill_process(process_send_exp_irq);
+
             tx_complete.reset();
 
             rx_fifo.flush();
             tx_fifo.flush();
             buffer = {};
+            exp_irq = 0;
 
             // Starting the intermediate buffer forever task, which will be used to store the 
             //incoming data from the RX FIFO
             build_buffer_nb();
             align_nb();
             tx_ctrl_nb();
+            send_exp_irq_nb();
         endfunction
 
         // Function to kill a process
@@ -174,7 +184,7 @@
                                         reg_block.IRQEN.MAX_DROP.get_mirrored_value()), UVM_NONE)
             
             if(reg_block.IRQEN.MAX_DROP.get_mirrored_value() == 1) begin
-                port_out_irq.write(1);
+                exp_irq = 1;
             end
         endfunction
 
@@ -195,7 +205,7 @@
                                                 reg_block.IRQEN.RX_FIFO_FULL.get_mirrored_value()), UVM_NONE)
                     
                     if(reg_block.IRQEN.RX_FIFO_FULL.get_mirrored_value() == 1) begin
-                        port_out_irq.write(1);
+                        exp_irq = 1;
                     end
 
                     process_set_rx_fifo_full = null;
@@ -220,7 +230,7 @@
                                                 reg_block.IRQEN.TX_FIFO_FULL.get_mirrored_value()), UVM_NONE)
                     
                     if(reg_block.IRQEN.TX_FIFO_FULL.get_mirrored_value() == 1) begin
-                        port_out_irq.write(1);
+                        exp_irq = 1;
                     end
 
                     process_set_tx_fifo_full = null;
@@ -245,7 +255,7 @@
                                                 reg_block.IRQEN.TX_FIFO_EMPTY.get_mirrored_value()), UVM_NONE)
                     
                     if(reg_block.IRQEN.TX_FIFO_EMPTY.get_mirrored_value() == 1) begin
-                        port_out_irq.write(1);
+                        exp_irq = 1;
                     end
 
                     process_set_tx_fifo_empty = null;
@@ -270,7 +280,7 @@
                                                 reg_block.IRQEN.RX_FIFO_EMPTY.get_mirrored_value()), UVM_NONE)
                     
                     if(reg_block.IRQEN.RX_FIFO_EMPTY.get_mirrored_value() == 1) begin
-                        port_out_irq.write(1);
+                        exp_irq = 1;
                     end
                     process_set_rx_fifo_empty = null;
                 end
@@ -702,6 +712,37 @@
                     process_align = process::self();
                     align();
                     process_align = null;
+                end
+            join_none
+        endfunction
+
+        // Task for sending the expected interrupt request
+        protected virtual task send_exp_irq();
+            cfs_algn_vif vif = env_config.get_vif();
+
+            forever begin
+                @(negedge vif.clk); //!!
+
+                if(exp_irq == 1) begin
+                    port_out_irq.write(1);
+                    exp_irq = 0;
+                end
+            end
+        endtask
+
+        //Function start the send_exp_irq() task
+        local virtual function void send_exp_irq_nb();
+            if(process_send_exp_irq != null) begin
+                `uvm_fatal("ALGORITHM_ISSUE", "Can not start two instances of send_exp_irq() tasks")
+            end
+            
+            fork
+                begin
+                    process_send_exp_irq = process::self();
+                    
+                    send_exp_irq();
+                    
+                    process_send_exp_irq = null;
                 end
             join_none
         endfunction
