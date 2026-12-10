@@ -19,6 +19,9 @@
             // Scoreboard handler
             cfs_algn_scoreboard scoreboard;
 
+            // Coverage handler
+            cfs_algn_coverage coverage;
+
             // Mandatory for all the test classes to have the UVM macro to register
             // the class with the factory, enabling the core UVM infrastructure 
             // to work with your component.
@@ -62,6 +65,10 @@
                 predictor = cfs_algn_reg_predictor#(cfs_apb_item_mon)::type_id::create("predictor", this);
             
                 scoreboard = cfs_algn_scoreboard::type_id::create("scoreboard", this);
+            
+                if(env_config.get_has_coverage()) begin
+                    coverage = cfs_algn_coverage::type_id::create("coverage", this);
+                end 
             endfunction
 
             virtual function void connect_phase(uvm_phase phase);
@@ -110,6 +117,11 @@
 
             virtual function void handler_reset(uvm_phase phase);
                 model.handler_reset(phase);
+                scoreboard.handler_reset(phase);
+
+                if (coverage != null) begin
+                    coverage.handler_reset(phase);
+                end
             endfunction
 
             protected virtual task wait_reset_start();
