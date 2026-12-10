@@ -148,7 +148,7 @@
         endfunction
 
         // Function to kill a process
-        virtual function void kill_process(process p);
+        virtual function void kill_process(ref process p);
             if(p != null) begin
                 p.kill();
                 p = null;
@@ -514,7 +514,7 @@
             
             rx_fifo.get(item);
 
-            kill_set_rx_fifo_empty(); // We kill the process that was setting the IRQ.RX_FIFO_EMPTY flag
+            kill_set_rx_fifo_full(); // We kill the process that was setting the IRQ.RX_FIFO_FULL flag
             
             dec_rx_lvl();
             
@@ -558,7 +558,7 @@
             
             tx_fifo.get(item);
             
-            kill_set_tx_fifo_empty(); // We kill the process that was setting the IRQ.TX_FIFO_EMPTY flag
+            kill_set_tx_fifo_full(); // We kill the process that was setting the IRQ.TX_FIFO_FULL flag
             
             dec_tx_lvl();
             
