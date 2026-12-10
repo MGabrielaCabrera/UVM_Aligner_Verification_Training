@@ -112,6 +112,9 @@
                 md_rx_agent.monitor.output_port.connect(scoreboard.port_in_agent_rx);
                 md_tx_agent.monitor.output_port.connect(scoreboard.port_in_agent_tx);
 
+                if (coverage != null) begin
+                    model.port_out_split_info.connect(coverage.port_in_split_info);
+                end
    
             endfunction
 

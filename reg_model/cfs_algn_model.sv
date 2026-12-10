@@ -30,6 +30,9 @@
         // Port for sneding the expected interrupt request
         uvm_analysis_port#(bit) port_out_irq;
 
+        // Port for sending the split information to the coverage class
+        uvm_analysis_port#(cfs_algn_split_info) port_out_split_info;
+
         // Model of the RX FIFO
         protected uvm_tlm_fifo#(cfs_md_item_mon) rx_fifo;
 
@@ -87,6 +90,8 @@
             rx_fifo = new("rx_fifo", this, 8);
             tx_fifo = new("tx_fifo", this, 8);
             tx_complete = new("tx_complete");
+
+            port_out_split_info = new("port_out_split_info", this);
         endfunction
 
         function  void build_phase(uvm_phase phase);
@@ -636,6 +641,18 @@
                                 // so it can be used in the next alignment
                                 buffer.push_front(splitted_items[1]);
                                 buffer.push_front(splitted_items[0]);
+
+                                begin
+                                    cfs_algn_split_info info = cfs_algn_split_info::type_id::create("info", this);
+                                    
+                                    info.ctrl_offset         = ctrl_offset;
+                                    info.ctrl_size           = ctrl_size;
+                                    info.md_offset           = buffer_item.offset;
+                                    info.md_size             = buffer_item.data.size();
+                                    info.num_bytes_needed    = num_bytes_needed;
+                                    
+                                    port_out_split_info.write(info);
+                                end
                             end
                         end
                     end
