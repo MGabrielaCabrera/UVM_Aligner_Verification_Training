@@ -277,9 +277,9 @@
             
             fork
                 begin
-                process_rcv_irq = process::self();
-                rcv_irq();
-                process_rcv_irq = null;
+                    process_rcv_irq = process::self();
+                    rcv_irq();
+                    process_rcv_irq = null;
                 end
             join_none
         endfunction

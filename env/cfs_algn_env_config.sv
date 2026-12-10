@@ -9,6 +9,10 @@
         // Switch to enable checks
         local bit has_checks;
 
+        // Switch to enable coverage
+
+        local bit has_coverage;
+
         // Aligner data_width
         local int unsigned algn_data_width;
 
@@ -27,6 +31,7 @@
             super.new(name, parent);
 
             has_checks = 1;
+            has_coverage = 1;
             algn_data_width = 8;
             exp_rx_response_threshold = 10;
             exp_tx_item_threshold = 10;
@@ -103,6 +108,14 @@
 
         virtual function void set_exp_irq_threshold(int unsigned value);
             exp_irq_threshold = value;
+        endfunction
+
+        virtual function bit get_has_coverage();
+            return has_coverage;
+        endfunction
+
+        virtual function void set_has_coverage(bit value);
+            has_coverage = value;
         endfunction
     endclass
 `endif
