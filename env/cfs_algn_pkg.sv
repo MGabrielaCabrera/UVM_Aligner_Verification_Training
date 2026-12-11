@@ -27,8 +27,12 @@
         `include "cfs_algn_reg_access_status_info.sv"
         `include "cfs_algn_reg_predictor.sv"
         `include "cfs_algn_scoreboard.sv"
+        `include "cfs_algn_virtual_sequencer.sv"
         `include "cfs_algn_env.sv"
         `include "cfs_algn_seq_req_config.sv"
 
+        `include "cfs_algn_virtual_sequence_base.sv"
+        `include "cfs_algn_virtual_sequence_slow_pace.sv"
+    
     endpackage
 `endif
