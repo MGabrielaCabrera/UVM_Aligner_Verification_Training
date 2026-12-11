@@ -30,12 +30,12 @@ class cfs_algn_test_random extends cfs_algn_test_base;
             #100ns;
             
             // In the background:
-            fork 
+            /*fork 
                 begin
                     cfs_md_sequence_response_forever_slave seq = cfs_md_sequence_response_forever_slave::type_id::create("seq");
                     seq.start(env.md_tx_agent.sequencer);
                 end
-            join_none
+            join_none*/
 
             // To be able to test the Illigal RX accesses (model)
             //env.model.reg_block.CTRL.OFFSET.set(1);
@@ -60,12 +60,22 @@ class cfs_algn_test_random extends cfs_algn_test_base;
             end*/
 
             repeat(100) begin
-                cfs_md_sequence_simple_master seq_simple = cfs_md_sequence_simple_master::type_id::create("seq_simple");
+                /*cfs_md_sequence_simple_master seq_simple = cfs_md_sequence_simple_master::type_id::create("seq_simple");
                 seq_simple.set_sequencer(env.md_rx_agent.sequencer);
 
                 void'(seq_simple.randomize());
 
                 seq_simple.start(env.md_rx_agent.sequencer);
+                */
+
+                cfs_algn_virtual_sequence_slow_pace seq_slow_pace = cfs_algn_virtual_sequence_slow_pace::type_id::create("seq_slow_pace");
+
+                seq_slow_pace.set_sequencer(env.virtual_sequencer);
+
+                void'(seq_slow_pace.randomize());
+
+                seq_slow_pace.start(env.virtual_sequencer);
+            
             end         
 
             
