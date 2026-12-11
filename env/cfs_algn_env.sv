@@ -22,6 +22,9 @@
             // Coverage handler
             cfs_algn_coverage coverage;
 
+            // Virtual sequencer handler
+            cfs_algn_virtual_sequencer virtual_sequencer;
+
             // Mandatory for all the test classes to have the UVM macro to register
             // the class with the factory, enabling the core UVM infrastructure 
             // to work with your component.
@@ -69,6 +72,8 @@
                 if(env_config.get_has_coverage()) begin
                     coverage = cfs_algn_coverage::type_id::create("coverage", this);
                 end 
+
+                virtual_sequencer = cfs_algn_virtual_sequencer::type_id::create("virtual_sequencer", this);
             endfunction
 
             virtual function void connect_phase(uvm_phase phase);
@@ -115,6 +120,11 @@
                 if (coverage != null) begin
                     model.port_out_split_info.connect(coverage.port_in_split_info);
                 end
+
+                virtual_sequencer.apb_sequencer = apb_agent.sequencer;
+                virtual_sequencer.md_rx_sequencer = cfs_md_sequencer_master_base'(md_rx_agent.sequencer);
+                virtual_sequencer.md_tx_sequencer = cfs_md_sequencer_slave_base'(md_tx_agent.sequencer);
+                virtual_sequencer.model = model;
    
             endfunction
 
