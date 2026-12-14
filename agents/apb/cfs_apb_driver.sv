@@ -42,7 +42,7 @@
         protected virtual task driver_transaction(cfs_apb_item_drv item);
             cfs_apb_vif vif = agent_config.get_vif();
 
-            `uvm_info("DEBUG", $sformatf("Driving item: \"%s\": %s", item.get_full_name(), item.convert2string()), UVM_NONE)
+            `uvm_info("ITEM_START", $sformatf("Driving item: \"%s\": %s", item.get_full_name(), item.convert2string()), UVM_LOW)
             
             // Pre drive delay
             for (int i = 0; i < item.pre_drive_delay; i++) begin

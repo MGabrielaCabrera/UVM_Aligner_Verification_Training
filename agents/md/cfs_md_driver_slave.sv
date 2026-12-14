@@ -34,7 +34,7 @@
         protected virtual task driver_transaction(cfs_md_item_drv_slave item);
             cfs_md_vif vif = agent_config.get_vif();
 
-            `uvm_info("DEBUG", $sformatf("Driving \"%0s\": %0s", item.get_full_name(), item.convert2string()), UVM_NONE)
+            `uvm_info("ITEM_START", $sformatf("Driving \"%0s\": %0s", item.get_full_name(), item.convert2string()), UVM_LOW)
 
             if (vif.valid !== 1) begin
                 `uvm_error("ALGORITHM_ISSUE", $sformatf("Trying to drive a slave item when there is no item started by the master - item: %0s", item.convert2string()))

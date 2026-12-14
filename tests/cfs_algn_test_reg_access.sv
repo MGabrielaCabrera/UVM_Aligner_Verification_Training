@@ -27,7 +27,6 @@
             // when to finish, this is why the objection are used.
             phase.raise_objection(this, "TEST_DONE");
  
-            `uvm_info("DEBUG", "Start of test", UVM_LOW);
             #100ns;
 
             // We want to create illigal situations, to be able to trigger the 
@@ -92,8 +91,6 @@
             end      
           
             #100ns;
-
-            `uvm_info("DEBUG", "End of test", UVM_LOW);
 
             phase.drop_objection(this, "TEST_DONE");
         endtask

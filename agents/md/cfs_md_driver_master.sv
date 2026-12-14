@@ -15,7 +15,7 @@
             cfs_md_vif vif = agent_config.get_vif();
             int unsigned data_width_in_bytes = DATA_WIDTH / 8;
 
-            `uvm_info("DEBUG", $sformatf("Driving \"%0s\": %0s", item.get_full_name(), item.convert2string()), UVM_NONE)
+            `uvm_info("ITEM_START", $sformatf("Driving \"%0s\": %0s", item.get_full_name(), item.convert2string()), UVM_LOW)
 
             if(item.offset + item.data.size() > data_width_in_bytes) begin
                 `uvm_fatal("ALGORITHM_ISSUE", $sformatf("Trying to drive an item with offset %0d and %0d bytes but the width of the data bus, in bytes, is %0d", item.offset, item.data.size(), data_width_in_bytes))
