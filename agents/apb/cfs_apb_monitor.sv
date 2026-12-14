@@ -68,7 +68,7 @@
             output_port.write(item);
             
             
-            `uvm_info("DEBUG", $sformatf("Monitored item:: %0s", item.convert2string()), UVM_NONE)
+            `uvm_info("ITEM_END", $sformatf("Monitored item:: %0s", item.convert2string()), UVM_LOW)
 
             // Waiting one clock cycle before exiting the task
             @(posedge vif.pclk);

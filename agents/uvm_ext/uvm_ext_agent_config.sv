@@ -75,7 +75,7 @@
                 `uvm_fatal("ALGORITHM_ISSUE", "The virtual interface not configured at the start of the simulation phase")
             end
             else begin
-                `uvm_info("UVM_EXT_CONFIG", "The virtual interface configured successfully", UVM_LOW)
+                `uvm_info("CONFIG", "The virtual interface configured successfully", UVM_FULL)
             end
         endfunction
 

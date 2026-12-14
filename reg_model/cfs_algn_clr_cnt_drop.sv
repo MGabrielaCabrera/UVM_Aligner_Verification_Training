@@ -25,7 +25,7 @@
             
                 value = 0;
             
-                `uvm_info("DEBUG", $sformatf("Clearing %0s", cnt_drop.get_full_name()), UVM_NONE)
+                `uvm_info("CNT_DROP", $sformatf("Clearing %0s", cnt_drop.get_full_name()), UVM_HIGH)
             end
         end
 

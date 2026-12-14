@@ -184,9 +184,9 @@
         protected virtual function void set_max_drop();
             void'(reg_block.IRQ.MAX_DROP.predict(1));
             
-            `uvm_info("DEBUG", $sformatf("Drop counter reached max value - %0s: %0d",
+            `uvm_info("CNT_DROP", $sformatf("Drop counter reached max value - %0s: %0d",
                                         reg_block.IRQEN.MAX_DROP.get_full_name(),
-                                        reg_block.IRQEN.MAX_DROP.get_mirrored_value()), UVM_NONE)
+                                        reg_block.IRQEN.MAX_DROP.get_mirrored_value()), UVM_MEDIUM)
             
             if(reg_block.IRQEN.MAX_DROP.get_mirrored_value() == 1) begin
                 exp_irq = 1;
@@ -205,9 +205,9 @@
 
                     void'(reg_block.IRQ.RX_FIFO_FULL.predict(1));
                     
-                    `uvm_info("DEBUG", $sformatf("RX FIFO became full - %0s: %0d",
+                    `uvm_info("RX_FIFO", $sformatf("RX FIFO became full - %0s: %0d",
                                                 reg_block.IRQEN.RX_FIFO_FULL.get_full_name(),
-                                                reg_block.IRQEN.RX_FIFO_FULL.get_mirrored_value()), UVM_NONE)
+                                                reg_block.IRQEN.RX_FIFO_FULL.get_mirrored_value()), UVM_MEDIUM)
                     
                     if(reg_block.IRQEN.RX_FIFO_FULL.get_mirrored_value() == 1) begin
                         exp_irq = 1;
@@ -230,9 +230,9 @@
 
                     void'(reg_block.IRQ.TX_FIFO_FULL.predict(1));
                     
-                    `uvm_info("DEBUG", $sformatf("TX FIFO became full - %0s: %0d",
+                    `uvm_info("TX_FIFO", $sformatf("TX FIFO became full - %0s: %0d",
                                                 reg_block.IRQEN.TX_FIFO_FULL.get_full_name(),
-                                                reg_block.IRQEN.TX_FIFO_FULL.get_mirrored_value()), UVM_NONE)
+                                                reg_block.IRQEN.TX_FIFO_FULL.get_mirrored_value()), UVM_MEDIUM)
                     
                     if(reg_block.IRQEN.TX_FIFO_FULL.get_mirrored_value() == 1) begin
                         exp_irq = 1;
@@ -255,9 +255,9 @@
                     
                     void'(reg_block.IRQ.TX_FIFO_EMPTY.predict(1));
                     
-                    `uvm_info("DEBUG", $sformatf("TX FIFO became empty - %0s: %0d",
+                    `uvm_info("TX_FIFO", $sformatf("TX FIFO became empty - %0s: %0d",
                                                 reg_block.IRQEN.TX_FIFO_EMPTY.get_full_name(),
-                                                reg_block.IRQEN.TX_FIFO_EMPTY.get_mirrored_value()), UVM_NONE)
+                                                reg_block.IRQEN.TX_FIFO_EMPTY.get_mirrored_value()), UVM_MEDIUM)
                     
                     if(reg_block.IRQEN.TX_FIFO_EMPTY.get_mirrored_value() == 1) begin
                         exp_irq = 1;
@@ -280,9 +280,9 @@
 
                     void'(reg_block.IRQ.RX_FIFO_EMPTY.predict(1));
                     
-                    `uvm_info("DEBUG", $sformatf("RX FIFO became empty - %0s: %0d",
+                    `uvm_info("RX_FIFO", $sformatf("RX FIFO became empty - %0s: %0d",
                                                 reg_block.IRQEN.RX_FIFO_EMPTY.get_full_name(),
-                                                reg_block.IRQEN.RX_FIFO_EMPTY.get_mirrored_value()), UVM_NONE)
+                                                reg_block.IRQEN.RX_FIFO_EMPTY.get_mirrored_value()), UVM_MEDIUM)
                     
                     if(reg_block.IRQEN.RX_FIFO_EMPTY.get_mirrored_value() == 1) begin
                         exp_irq = 1;
@@ -343,10 +343,10 @@
             if(reg_block.STATUS.CNT_DROP.get_mirrored_value() < max_value) begin
                 void'(reg_block.STATUS.CNT_DROP.predict(reg_block.STATUS.CNT_DROP.get_mirrored_value() + 1));
                 
-                `uvm_info("DEBUG", $sformatf("Increment %9s: %0d due to: %0s",
+                `uvm_info("CNT_DROP", $sformatf("Increment %9s: %0d due to: %0s",
                                             reg_block.STATUS.CNT_DROP.get_full_name(),
                                             reg_block.STATUS.CNT_DROP.get_mirrored_value,
-                                            response.name()), UVM_NONE)
+                                            response.name()), UVM_LOW)
                 
                 if(reg_block.STATUS.CNT_DROP.get_mirrored_value() == max_value) begin
                     set_max_drop();
@@ -429,9 +429,9 @@
             
             inc_rx_lvl();
             
-            `uvm_info("DEBUG", $sformatf("RX FIFO push - new level: %0d, pushed entry: %0s",
+            `uvm_info("RX_FIFO", $sformatf("RX FIFO push - new level: %0d, pushed entry: %0s",
                                         reg_block.STATUS.RX_LVL.get_mirrored_value(),
-                                        item.convert2string()), UVM_NONE)
+                                        item.convert2string()), UVM_LOW)
             
             port_out_rx.write(CFS_MD_OKAY);
         endtask
@@ -477,9 +477,9 @@
             
             inc_tx_lvl();
             
-            `uvm_info("DEBUG", $sformatf("TX FIFO push - new level: %0d, pushed entry: %0s",
+            `uvm_info("TX_FIFO", $sformatf("TX FIFO push - new level: %0d, pushed entry: %0s",
                                         reg_block.STATUS.TX_LVL.get_mirrored_value(),
-                                        item.convert2string()), UVM_NONE)
+                                        item.convert2string()), UVM_LOW)
             
         endtask
 
@@ -523,9 +523,9 @@
             
             dec_rx_lvl();
             
-            `uvm_info("DEBUG", $sformatf("RX FIFO pop - new level: %0d, popped entry: %0s",
+            `uvm_info("RX_FIFO", $sformatf("RX FIFO pop - new level: %0d, popped entry: %0s",
                                         reg_block.STATUS.RX_LVL.get_mirrored_value(),
-                                        item.convert2string()), UVM_NONE)
+                                        item.convert2string()), UVM_LOW)
         endtask
 
         //Task for trying to synchronize a pop from TX FIFO with RTL
@@ -567,9 +567,9 @@
             
             dec_tx_lvl();
             
-            `uvm_info("DEBUG", $sformatf("TX FIFO pop - new level: %0d, popped entry: %0s",
+            `uvm_info("TX_FIFO", $sformatf("TX FIFO pop - new level: %0d, popped entry: %0s",
                                         reg_block.STATUS.TX_LVL.get_mirrored_value(),
-                                        item.convert2string()), UVM_NONE)
+                                        item.convert2string()), UVM_LOW)
             
         endtask
 

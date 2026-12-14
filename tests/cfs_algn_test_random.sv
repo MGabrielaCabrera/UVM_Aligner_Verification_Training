@@ -26,7 +26,6 @@ class cfs_algn_test_random extends cfs_algn_test_base;
             // when to finish, this is why the objection are used.
             phase.raise_objection(this, "TEST_DONE");
  
-            `uvm_info("DEBUG", "Start of test", UVM_LOW);
             #100ns;
             
             // In the background:
@@ -78,12 +77,8 @@ class cfs_algn_test_random extends cfs_algn_test_base;
             
             end         
 
-            
             #(500ns);
  
-
-            `uvm_info("DEBUG", "End of test", UVM_LOW);
-
             phase.drop_objection(this, "TEST_DONE");
         endtask
      endclass

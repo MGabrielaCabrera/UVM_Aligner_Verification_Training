@@ -35,7 +35,7 @@
         // This is not needed in a real project with the proper tools
         virtual function void report_phase(uvm_phase phase);
             super.report_phase(phase);
-            `uvm_info("DEBUG", $sformatf("\n Coverage report for %0s: \n %0s", this.get_full_name(), coverage2string()), UVM_NONE)
+            `uvm_info("COVERAGE", $sformatf("\n Coverage report for %0s: \n %0s", this.get_full_name(), coverage2string()), UVM_DEBUG)
         endfunction
 
 
