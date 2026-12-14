@@ -69,6 +69,8 @@ module testbench();
     // +access+r +UVM_TESTNAME=cfs_algn_test_reg_access +UVM_MAX_QUIT_COUNT=1 -coverage_functional
     //-access +rw +UVM_TESTNAME=cfs_algn_test_reg_access +UVM_MAX_QUIT_COUNT=1 +uvm_set_verbosity=*,REG_PREDICT,UVM_HIGH,run
     // -svseed random -access +rw +UVM_TESTNAME=cfs_algn_test_random +UVM_MAX_QUIT_COUNT=1 +uvm_set_verbosity=*,REG_PREDICT,UVM_HIGH,run
+    // -svseed random -access +rw +UVM_TESTNAME=cfs_algn_test_random +UVM_MAX_QUIT_COUNT=1 -f files.f,run
+
     run_test("");
   end 
   
