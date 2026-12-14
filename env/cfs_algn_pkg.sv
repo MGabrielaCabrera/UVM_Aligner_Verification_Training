@@ -33,6 +33,6 @@
 
         `include "cfs_algn_virtual_sequence_base.sv"
         `include "cfs_algn_virtual_sequence_slow_pace.sv"
-    
+        `include "cfs_algn_virtual_sequence_reg_access_random.sv"
     endpackage
 `endif
