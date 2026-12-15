@@ -2,6 +2,12 @@
     `define CFS_ALGN_TEST_REG_ACCESS_SV
      class cfs_algn_test_reg_access extends cfs_algn_test_base;
 
+        // Number of register accesses
+        protected int unsigned num_reg_accesses;
+
+        // Number of unmapped accesses
+        protected int unsigned num_unmapped_accesses;
+
         // Mandatory for all the test classes to have the UVM macro to register
         // the class with the factory, enabling the core UVM infrastructure 
         // to work with your component.
@@ -10,6 +16,9 @@
 
         function new(string name = "", uvm_component parent);
             super.new(name, parent);
+
+            num_reg_accesses = 100;
+            num_unmapped_accesses = 100;
         endfunction
         
         // The run phase is where the main stimulus generation and checking happens.
@@ -29,67 +38,27 @@
  
             #100ns;
 
-            // We want to create illigal situations, to be able to trigger the 
-            // callback.
-            repeat(2) begin
-                cfs_md_sequence_simple_master seq_simple = cfs_md_sequence_simple_master::type_id::create("seq_simple");
-                seq_simple.set_sequencer(env.md_rx_agent.sequencer);
+            fork
+                begin
+                    cfs_algn_virtual_sequence_reg_access_random seq = cfs_algn_virtual_sequence_reg_access_random::type_id::create("seq");
 
-                void'(seq_simple.randomize() with { 
-                item.data.size() == 3; // Illigal
-                item.offset      == 0;
-                });
-                seq_simple.start(env.md_rx_agent.sequencer);
-            end
+                    void'(seq.randomize() with {
+                        num_accesses == num_reg_accesses;
+                    });
 
-            // DONT do this in real projects, this is normally done by the model
-            void'(env.model.reg_block.STATUS.CNT_DROP.predict(2));
+                    seq.start(env.virtual_sequencer);
+                end
+                begin
+                    cfs_algn_virtual_sequence_reg_access_unmapped seq = cfs_algn_virtual_sequence_reg_access_unmapped::type_id::create("seq");
 
-            // Reading the STATUS register
-            env.model.reg_block.STATUS.read(status, data);
+                    void'(seq.randomize() with {
+                        num_accesses == num_unmapped_accesses;
+                    });
 
-            // Clear the drop count
-            env.model.reg_block.CTRL.CLR.set(1);
-            env.model.reg_block.CTRL.update(status);
+                    seq.start(env.virtual_sequencer);
+                end
+            join
 
-            // Reading the STATUS register
-            env.model.reg_block.STATUS.read(status, data);
-
-            // Writing in the CTRL register
-            begin
-
-                cfs_algn_seq_reg_config seq = cfs_algn_seq_reg_config::type_id::create("seq", this);
-
-                seq.reg_block = env.model.reg_block;
-
-                seq.start(env.model.reg_block.default_map.get_sequencer());
-
-                /*cfs_apb_sequence_simple seq_simple = cfs_apb_sequence_simple::type_id::create("seq_simple");
-
-                void'(seq_simple.randomize() with {
-                    item.addr == 'h0;
-                    item.dir  == CFS_APB_WRITE;
-                    item.data == 32'h00000200;
-                });
-
-                seq_simple.start(env.apb_agent.sequencer);*/
-            end
-
-            //Read from CTRL register
-            begin
-
-                env.model.reg_block.CTRL.read(status, data);
-
-                /*cfs_apb_sequence_simple seq_simple = cfs_apb_sequence_simple::type_id::create("seq_simple");
-
-                void'(seq_simple.randomize() with {
-                    item.addr == 'h0;
-                    item.dir  == CFS_APB_READ;
-                });
-
-                seq_simple.start(env.apb_agent.sequencer);*/
-            end      
-          
             #100ns;
 
             phase.drop_objection(this, "TEST_DONE");
