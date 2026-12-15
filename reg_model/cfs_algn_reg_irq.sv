@@ -85,6 +85,16 @@
                 .individually_accessible(0)
             );
 
+            // This is needed because in the UVM configure() the
+            // W1C type are set to is_rand(0). So, we need to enable 
+            // them again
+            RX_FIFO_EMPTY.value.rand_mode(1);
+            RX_FIFO_FULL.value.rand_mode(1);
+            TX_FIFO_EMPTY.value.rand_mode(1);
+            TX_FIFO_FULL.value.rand_mode(1);
+            MAX_DROP.value.rand_mode(1);
+
+
         endfunction
     endclass
 `endif
