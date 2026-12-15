@@ -40,35 +40,37 @@ class cfs_algn_test_random extends cfs_algn_test_base;
                 end
             join_none
 
-            begin
-                cfs_algn_virtual_sequence_reg_config seq = cfs_algn_virtual_sequence_reg_config::type_id::create("seq");
-                
-                void'(seq.randomize());
-                seq.start(env.virtual_sequencer);
-            end
-
-            repeat (num_md_rx_transactions)             begin
-                cfs_algn_virtual_sequence_rx seq = cfs_algn_virtual_sequence_rx::type_id::create("seq");
-                
-                seq.set_sequencer(env.virtual_sequencer);
-                void'(seq.randomize());
-                seq.start(env.virtual_sequencer);
-            end
-
-            // We wait sometime for the transactiosn to finish
-            begin
-                cfs_algn_vif vif = env.env_config.get_vif();
-
-                repeat(100) begin
-                    @(posedge vif.clk);
+            repeat(2) begin
+                begin
+                    cfs_algn_virtual_sequence_reg_config seq = cfs_algn_virtual_sequence_reg_config::type_id::create("seq");
+                    
+                    void'(seq.randomize());
+                    seq.start(env.virtual_sequencer);
                 end
-            end
 
-            begin
-                cfs_algn_virtual_sequence_reg_status seq = cfs_algn_virtual_sequence_reg_status::type_id::create("seq");
-                
-                void'(seq.randomize());
-                seq.start(env.virtual_sequencer);
+                repeat (num_md_rx_transactions)             begin
+                    cfs_algn_virtual_sequence_rx seq = cfs_algn_virtual_sequence_rx::type_id::create("seq");
+                    
+                    seq.set_sequencer(env.virtual_sequencer);
+                    void'(seq.randomize());
+                    seq.start(env.virtual_sequencer);
+                end
+
+                // We wait sometime for the transactiosn to finish
+                begin
+                    cfs_algn_vif vif = env.env_config.get_vif();
+
+                    repeat(100) begin
+                        @(posedge vif.clk);
+                    end
+                end
+
+                begin
+                    cfs_algn_virtual_sequence_reg_status seq = cfs_algn_virtual_sequence_reg_status::type_id::create("seq");
+                    
+                    void'(seq.randomize());
+                    seq.start(env.virtual_sequencer);
+                end
             end
 
             #(500ns);
