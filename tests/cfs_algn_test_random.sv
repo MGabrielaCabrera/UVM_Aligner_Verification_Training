@@ -41,7 +41,8 @@ class cfs_algn_test_random extends cfs_algn_test_base;
             join_none
 
             repeat(2) begin
-                begin
+                if(env.model.is_empty() == 1) begin // If there is data to be processed in the model, we cannot configure the register,
+                                                    // this could bring unpredictable scenariuous.
                     cfs_algn_virtual_sequence_reg_config seq = cfs_algn_virtual_sequence_reg_config::type_id::create("seq");
                     
                     void'(seq.randomize());

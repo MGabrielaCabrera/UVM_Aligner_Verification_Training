@@ -834,6 +834,23 @@
             end
         endfunction
 
+        // Function to determine if the mode is empty
+        virtual function bit is_empty();
+            if(rx_fifo.used() != 0) begin
+                return 0;
+            end
+
+            if(tx_fifo.used() != 0) begin
+                return 0;
+            end
+
+            if(buffer.size() != 0) begin
+                return 0;
+            end
+
+            return 1;
+        endfunction
+
 
     endclass
 
