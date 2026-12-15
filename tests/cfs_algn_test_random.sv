@@ -2,6 +2,9 @@
     `define CFS_ALGN_TEST_RANDOM_SV
 
 class cfs_algn_test_random extends cfs_algn_test_base;
+        
+        // Number of MD RX transactions 
+        protected int unsigned num_md_rx_transactions;
 
         // Mandatory for all the test classes to have the UVM macro to register
         // the class with the factory, enabling the core UVM infrastructure 
@@ -11,6 +14,7 @@ class cfs_algn_test_random extends cfs_algn_test_base;
 
         function new(string name = "", uvm_component parent);
             super.new(name, parent);
+            num_md_rx_transactions = 300;
         endfunction
         
         // The run phase is where the main stimulus generation and checking happens.
@@ -29,53 +33,43 @@ class cfs_algn_test_random extends cfs_algn_test_base;
             #100ns;
             
             // In the background:
-            /*fork 
+            fork 
                 begin
                     cfs_md_sequence_response_forever_slave seq = cfs_md_sequence_response_forever_slave::type_id::create("seq");
                     seq.start(env.md_tx_agent.sequencer);
                 end
-            join_none*/
+            join_none
 
-            // To be able to test the Illigal RX accesses (model)
-            //env.model.reg_block.CTRL.OFFSET.set(1);
-            //env.model.reg_block.CTRL.SIZE.set(1);
-            //env.model.reg_block.CTRL.update(status);
+            begin
+                cfs_algn_virtual_sequence_reg_config seq = cfs_algn_virtual_sequence_reg_config::type_id::create("seq");
+                
+                void'(seq.randomize());
+                seq.start(env.virtual_sequencer);
+            end
 
-            env.model.reg_block.IRQEN.write(status, 5'b11111);
-            void'(env.model.reg_block.CTRL.randomize());
-            env.model.reg_block.CTRL.update(status);
+            repeat (num_md_rx_transactions)             begin
+                cfs_algn_virtual_sequence_rx seq = cfs_algn_virtual_sequence_rx::type_id::create("seq");
+                
+                seq.set_sequencer(env.virtual_sequencer);
+                void'(seq.randomize());
+                seq.start(env.virtual_sequencer);
+            end
 
-            // Legal access to test the RX FIFO
-            /*begin
-                cfs_md_sequence_simple_master seq_simple = cfs_md_sequence_simple_master::type_id::create("seq_simple");
-                seq_simple.set_sequencer(env.md_rx_agent.sequencer);
+            // We wait sometime for the transactiosn to finish
+            begin
+                cfs_algn_vif vif = env.env_config.get_vif();
 
-                void'(seq_simple.randomize() with {
-                    item.data.size() == 4;
-                    item.offset == 0;
-                });
+                repeat(100) begin
+                    @(posedge vif.clk);
+                end
+            end
 
-                seq_simple.start(env.md_rx_agent.sequencer);
-            end*/
-
-            repeat(100) begin
-                /*cfs_md_sequence_simple_master seq_simple = cfs_md_sequence_simple_master::type_id::create("seq_simple");
-                seq_simple.set_sequencer(env.md_rx_agent.sequencer);
-
-                void'(seq_simple.randomize());
-
-                seq_simple.start(env.md_rx_agent.sequencer);
-                */
-
-                cfs_algn_virtual_sequence_slow_pace seq_slow_pace = cfs_algn_virtual_sequence_slow_pace::type_id::create("seq_slow_pace");
-
-                seq_slow_pace.set_sequencer(env.virtual_sequencer);
-
-                void'(seq_slow_pace.randomize());
-
-                seq_slow_pace.start(env.virtual_sequencer);
-            
-            end         
+            begin
+                cfs_algn_virtual_sequence_reg_status seq = cfs_algn_virtual_sequence_reg_status::type_id::create("seq");
+                
+                void'(seq.randomize());
+                seq.start(env.virtual_sequencer);
+            end
 
             #(500ns);
  
